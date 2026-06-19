@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Logs - Tech &amp; Sells</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="sidebar" data-sidebar></aside>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div>
+          <p class="breadcrumb">Admin / Observabilidad</p>
+          <h1 class="page-title">Logs del sistema</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" data-logout type="button"></button>
+        </div>
+      </header>
+
+      <main class="content stack">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Eventos recientes</h2>
+              <p class="section-subtitle">Filtra por nivel, fuente o contenido del mensaje</p>
+            </div>
+            <button class="btn btn-ghost" id="refresh-btn" type="button"></button>
+          </div>
+
+          <div class="toolbar">
+            <div class="filter-chips" id="level-chips" aria-label="Nivel de log">
+              <button class="chip level-all active" data-level="" type="button">Todos</button>
+              <button class="chip level-info" data-level="info" type="button">Info</button>
+              <button class="chip level-warn" data-level="warn" type="button">Warn</button>
+              <button class="chip level-error" data-level="error" type="button">Error</button>
+              <button class="chip level-debug" data-level="debug" type="button">Debug</button>
+            </div>
+            <label class="input-wrap" style="min-width:min(320px,100%);flex:1">
+              <span id="search-icon"></span>
+              <input class="input" id="search-input" placeholder="Buscar logs" autocomplete="off">
+            </label>
+          </div>
+        </section>
+
+        <section class="insight-grid">
+          <article class="insight-card blue">
+            <span class="insight-icon" id="log-total-icon"></span>
+            <span class="insight-value" id="log-total">0</span>
+            <h3>eventos auditados</h3>
+            <p>Trazabilidad del flujo: webhooks, IA, envios y acciones admin.</p>
+          </article>
+          <article class="insight-card amber">
+            <span class="insight-icon" id="log-warn-icon"></span>
+            <span class="insight-value" id="log-warn">0</span>
+            <h3>alertas operativas</h3>
+            <p>Senales que conviene revisar antes de una demo con cliente.</p>
+          </article>
+          <article class="insight-card pink">
+            <span class="insight-icon" id="log-error-icon"></span>
+            <span class="insight-value" id="log-errors">0%</span>
+            <h3>ratio de error</h3>
+            <p>La confiabilidad impacta directamente conversion y agenda.</p>
+          </article>
+          <article class="insight-card green">
+            <span class="insight-icon" id="log-hmac-icon"></span>
+            <span class="insight-value" id="log-hmac">0</span>
+            <h3>controles HMAC</h3>
+            <p>Base de auditoria para proteger webhooks de Meta.</p>
+          </article>
+        </section>
+
+        <section class="table-card">
+          <p id="error-msg" class="alert"></p>
+          <div id="loading">
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="logs-table" style="display:none">
+              <thead>
+                <tr>
+                  <th>Nivel</th>
+                  <th>Fuente</th>
+                  <th>Mensaje</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="logs-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      escHtml,
+      fetchJson,
+      formatDate,
+      formatJson,
+      icon,
+      levelBadge,
+      mountAdminShell,
+      relativeTime,
+      showError,
+      sourcePill,
+    } from './shared.js';
+
+    let activeLevel = '';
+    let rows = [];
+    let expandedId = null;
+
+    mountAdminShell('logs');
+    document.getElementById('refresh-btn').innerHTML = `${icon('refreshCw')}<span>Actualizar</span>`;
+    document.getElementById('search-icon').innerHTML = icon('search');
+    document.getElementById('log-total-icon').innerHTML = icon('activity');
+    document.getElementById('log-warn-icon').innerHTML = icon('alertTriangle');
+    document.getElementById('log-error-icon').innerHTML = icon('xCircle');
+    document.getElementById('log-hmac-icon').innerHTML = icon('shield');
+
+    async function load() {
+      const loading = document.getElementById('loading');
+      const table = document.getElementById('logs-table');
+      const errEl = document.getElementById('error-msg');
+      errEl.style.display = 'none';
+      loading.style.display = 'block';
+      table.style.display = 'none';
+
+      try {
+        const params = new URLSearchParams({ limit: 100 });
+        if (activeLevel) params.set('level', activeLevel);
+        const data = await fetchJson(`/api/admin/logs?${params}`);
+        if (!data) return;
+        rows = data;
+        renderLogInsights();
+        renderRows();
+        table.style.display = 'table';
+      } catch (err) {
+        showError('error-msg', err.message);
+      } finally {
+        loading.style.display = 'none';
+      }
+    }
+
+    function renderLogInsights() {
+      const errors = rows.filter(row => row.level === 'error').length;
+      const warns = rows.filter(row => row.level === 'warn').length;
+      const hmac = rows.filter(row => /hmac|firma|signature|webhook/i.test(`${row.source} ${row.message} ${row.context || ''}`)).length;
+      const ratio = rows.length ? Math.round((errors / rows.length) * 100) : 0;
+
+      document.getElementById('log-total').textContent = rows.length;
+      document.getElementById('log-warn').textContent = warns;
+      document.getElementById('log-errors').textContent = `${ratio}%`;
+      document.getElementById('log-hmac').textContent = hmac;
+    }
+
+    function renderRows() {
+      const tbody = document.getElementById('logs-tbody');
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const filtered = rows.filter(row => {
+        if (!query) return true;
+        return [row.level, row.source, row.message, row.context]
+          .some(value => String(value || '').toLowerCase().includes(query));
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">Sin logs para este filtro</div></td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((row, index) => {
+        const message = String(row.message || '');
+        const shortMessage = message.length > 80 ? `${message.slice(0, 77)}...` : message;
+        const isExpanded = String(row.id) === String(expandedId);
+        return `
+          <tr class="clickable-row" data-log-id="${escHtml(row.id)}" style="animation-delay:${index * 18}ms">
+            <td>${levelBadge(row.level)}</td>
+            <td>${sourcePill(row.source)}</td>
+            <td><span class="log-message" title="${escHtml(message)}">${escHtml(shortMessage)}</span></td>
+            <td>
+              <span class="strong" title="${formatDate(row.created_at)}">${relativeTime(row.created_at)}</span>
+              <span class="contact-meta">${formatDate(row.created_at)}</span>
+            </td>
+          </tr>
+          ${isExpanded ? `
+            <tr class="log-context-row">
+              <td colspan="4">
+                <pre class="json-context">${escHtml(formatJson(row.context))}</pre>
+              </td>
+            </tr>
+          ` : ''}
+        `;
+      }).join('');
+    }
+
+    document.getElementById('level-chips').addEventListener('click', event => {
+      const chip = event.target.closest('[data-level]');
+      if (!chip) return;
+      activeLevel = chip.dataset.level;
+      expandedId = null;
+      document.querySelectorAll('#level-chips .chip').forEach(item => item.classList.toggle('active', item === chip));
+      load();
+    });
+
+    document.getElementById('search-input').addEventListener('input', () => {
+      expandedId = null;
+      renderRows();
+    });
+
+    document.getElementById('logs-tbody').addEventListener('click', event => {
+      const row = event.target.closest('[data-log-id]');
+      if (!row) return;
+      expandedId = String(expandedId) === String(row.dataset.logId) ? null : row.dataset.logId;
+      renderRows();
+    });
+
+    document.getElementById('refresh-btn').addEventListener('click', load);
+
+    load();
+  </script>
+</body>
+</html>

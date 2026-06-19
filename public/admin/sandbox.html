@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sandbox - Tech &amp; Sells</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="sidebar" data-sidebar></aside>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div>
+          <p class="breadcrumb">Admin / Simulador</p>
+          <h1 class="page-title">Sandbox del chatbot</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" id="reset-btn" type="button"></button>
+          <button class="btn btn-ghost" data-logout type="button"></button>
+        </div>
+      </header>
+
+      <main class="content stack">
+        <section class="sandbox-layout">
+          <article class="sandbox-chat">
+            <div class="chat-titlebar">
+              <div>
+                <h2 class="section-title">Prueba conversacional PPR</h2>
+                <p class="section-subtitle">El bot pide datos de forma organica y genera una cotizacion formal</p>
+              </div>
+              <span class="badge badge-accent">modo demo</span>
+            </div>
+            <div class="chat-box" id="sandbox-chat"></div>
+            <div class="sandbox-controls">
+              <div class="prompt-chip-row" id="prompt-row"></div>
+              <form class="reply-form" id="sandbox-form">
+                <input class="input" id="sandbox-input" placeholder="Escribe como prospecto..." autocomplete="off">
+                <button class="btn btn-primary btn-round" id="send-btn" type="submit" aria-label="Enviar"></button>
+              </form>
+            </div>
+          </article>
+
+          <aside class="stack">
+            <section class="panel stack">
+              <div class="panel-header">
+                <div>
+                  <h2 class="section-title">Datos para cotizacion</h2>
+                  <p class="section-subtitle">Campos equivalentes al simulador PPR</p>
+                </div>
+                <button class="btn btn-primary" id="pdf-btn" type="button"></button>
+              </div>
+              <div class="field-grid">
+                <label class="field">Nombre completo<input class="input" id="form-full-name" placeholder="Nombre Completo"></label>
+                <label class="field">Edad<input class="input" id="form-age" type="number" min="18" max="65" value="32"></label>
+                <label class="field">Ingreso mensual<input class="input" id="form-income" type="number" min="0" step="1000" value="25000"></label>
+                <label class="field">% ISR cliente<input class="input" id="form-isr" type="number" min="0" max="45" step="1" value="30"></label>
+                <label class="field">Aportacion mensual<input class="input" id="form-monthly" type="number" min="1000" step="500" value="4000"></label>
+                <label class="field">Portafolio
+                  <select class="select" id="form-risk">
+                    <option value="conservador">Conservador</option>
+                    <option value="moderado" selected>Moderado</option>
+                    <option value="dinamico">Dinamico</option>
+                  </select>
+                </label>
+              </div>
+              <label class="source-card">
+                <input type="checkbox" id="form-inflation">
+                Incremento con inflacion
+              </label>
+            </section>
+
+            <section class="panel stack">
+              <div>
+                <h2 class="section-title">Perfil detectado</h2>
+                <p class="section-subtitle">Lo que el bot usara para completar el PDF</p>
+              </div>
+              <div class="info-list">
+                <div class="info-item"><span class="info-label">Nombre</span><span class="info-value" id="profile-name">-</span></div>
+                <div class="info-item"><span class="info-label">Edad</span><span class="info-value" id="profile-age">-</span></div>
+                <div class="info-item"><span class="info-label">Ingreso</span><span class="info-value" id="profile-income">-</span></div>
+                <div class="info-item"><span class="info-label">Ahorro mensual</span><span class="info-value" id="profile-capacity">-</span></div>
+                <div class="info-item"><span class="info-label">Riesgo</span><span class="info-value" id="profile-risk">moderado</span></div>
+              </div>
+            </section>
+
+            <section class="panel stack">
+              <div>
+                <h2 class="section-title">2 cotizaciones PPR</h2>
+                <p class="section-subtitle">25 anos vs hasta 65 con deducibilidad ilustrativa</p>
+              </div>
+              <div class="quote-grid" id="quote-preview"></div>
+              <p class="quote-disclaimer" id="quote-disclaimer"></p>
+            </section>
+          </aside>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      escHtml,
+      extractPprProfileFromText,
+      formatCurrencyMXN,
+      icon,
+      mountAdminShell,
+      pprDisclaimer,
+      pprQuotePayload,
+    } from './shared.js';
+
+    const messages = [];
+    let lastAsk = 'intro';
+    const profile = {
+      name: '',
+      age: 0,
+      income: 0,
+      monthlyCapacity: 0,
+      isrRate: 0.3,
+      risk: 'moderado',
+      inflationIncrease: false,
+    };
+
+    mountAdminShell('sandbox');
+    document.getElementById('reset-btn').innerHTML = `${icon('refreshCw')}<span>Reiniciar</span>`;
+    document.getElementById('send-btn').innerHTML = icon('send');
+    document.getElementById('pdf-btn').innerHTML = `${icon('fileText')}<span>Generar PDF</span>`;
+
+    const promptSuggestions = [
+      'Me interesa un PPR',
+      'Soy Oscar Aguirre, tengo 32 anos y gano 25,000',
+      'Podria aportar unos 4,000 al mes',
+      'Quiero comparar 25 anos contra hacerlo hasta los 65',
+    ];
+
+    function reset() {
+      messages.length = 0;
+      Object.assign(profile, {
+        name: '',
+        age: 0,
+        income: 0,
+        monthlyCapacity: 0,
+        isrRate: 0.3,
+        risk: 'moderado',
+        inflationIncrease: false,
+      });
+      syncFormFromProfile();
+      lastAsk = 'identity';
+      addBot('Hola, soy Sofia de Tech & Sells. Si te interesa un PPR, puedo prepararte una cotizacion preliminar tipo PDF. Para empezar sin hacerlo pesado, dime tu edad y que objetivo tienes: retiro, primera inversion o ahorro patrimonial.');
+      renderPrompts();
+      renderProfile();
+      renderQuote();
+    }
+
+    function addUser(body) {
+      messages.push({ role: 'user', body });
+      updateProfile(body);
+      addBot(nextBotResponse());
+      render();
+    }
+
+    function addBot(body) {
+      messages.push({ role: 'bot', body });
+      render();
+    }
+
+    function updateProfile(text) {
+      const extracted = extractPprProfileFromText(text);
+      const normalized = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const nameMatch = text.match(/(?:me llamo|soy)\s+([a-zA-ZáéíóúÁÉÍÓÚñÑ]+(?:\s+[a-zA-ZáéíóúÁÉÍÓÚñÑ]+){0,3})/);
+      if (nameMatch) profile.name = nameMatch[1];
+      if (extracted.age) profile.age = extracted.age;
+      if (extracted.income) profile.income = extracted.income;
+      if (extracted.monthlyCapacity) profile.monthlyCapacity = extracted.monthlyCapacity;
+      if (/^(si|sí|claro|correcto|asi es|arriba|sip)\.?$/i.test(text.trim()) && lastAsk === 'income_threshold') {
+        profile.income = profile.income || 12000;
+      }
+      if (/^(no|nop)\.?$/i.test(text.trim()) && lastAsk === 'income_threshold') {
+        profile.income = profile.income || 11999;
+      }
+      const contributionIntent = /(aportar|aportacion|mensualidad|al mes|mensuales|puedo)/.test(normalized) || lastAsk === 'monthly';
+      if (contributionIntent && extracted.monthlyCapacity) {
+        profile.monthlyCapacity = extracted.monthlyCapacity;
+      }
+      if (/conservador|seguro|riesgo bajo/i.test(text)) profile.risk = 'conservador';
+      if (/moderado|balanceado/i.test(text)) profile.risk = 'moderado';
+      if (/dinamico|alto riesgo|arriesg/i.test(text)) profile.risk = 'dinamico';
+      if (/inflacion|inflación|incremento/i.test(text)) profile.inflationIncrease = true;
+      syncFormFromProfile();
+      renderProfile();
+      renderQuote();
+    }
+
+    function missingFields() {
+      const missing = [];
+      if (!profile.age) missing.push('edad');
+      if (!profile.income) missing.push('ingreso');
+      if (!profile.monthlyCapacity) missing.push('aportacion');
+      return missing;
+    }
+
+    function nextBotResponse() {
+      const missing = missingFields();
+      if (missing.includes('edad') && missing.includes('ingreso')) {
+        lastAsk = 'age_income';
+        return 'Va. Para aterrizarlo sin perderte con tecnicismos: ¿que edad tienes y cual es tu ingreso mensual aproximado? El nombre lo podemos completar al final para el PDF.';
+      }
+      if (missing.includes('ingreso')) {
+        lastAsk = 'income_threshold';
+        return 'Gracias. Con esa edad el tiempo juega a favor. Para validar si el PPR tiene sentido, ¿tu ingreso mensual aproximado esta arriba de $12,000? Si quieres, puedes decirme el monto aproximado.';
+      }
+      if (missing.includes('aportacion')) {
+        lastAsk = 'monthly';
+        return 'Va. Ya puedo perfilarlo. ¿Que mensualidad se sentiria comoda para empezar: $3,000, $4,000 o $6,000?';
+      }
+      lastAsk = 'quote';
+      return `${quoteMessage()} Si quieres, ahora puedo generarte el PDF con dos escenarios: 25 anos y hasta los 65.`;
+    }
+
+    function quoteMessage() {
+      const payload = currentPayload();
+      const quote25 = payload.quotes[0];
+      const quote65 = payload.quotes[1];
+      return `Con lo que me compartes, armaria dos escenarios: 1) PPR a 25 anos con aportacion de ${formatCurrencyMXN(quote25.monthly)} y saldo proyectado de ${formatCurrencyMXN(quote25.projected)} a los ${quote25.endAge} anos; 2) PPR hasta los 65 con beneficio fiscal ilustrativo y saldo proyectado de ${formatCurrencyMXN(quote65.projected)}.`;
+    }
+
+    function render() {
+      const box = document.getElementById('sandbox-chat');
+      box.innerHTML = messages.map((message, index) => `
+        <div class="message-row ${message.role === 'user' ? 'user' : 'bot'}" style="animation-delay:${index * 20}ms">
+          <div class="message-bubble">
+            <div class="message-body">${escHtml(message.body)}</div>
+            <div class="message-meta">${message.role === 'bot' ? '<span class="badge badge-accent">IA</span>' : ''}<time>${message.role === 'user' ? 'Prospecto' : 'Sofia'}</time></div>
+          </div>
+        </div>
+      `).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderProfile() {
+      document.getElementById('profile-name').textContent = profile.name || '-';
+      document.getElementById('profile-age').textContent = profile.age ? `${profile.age} anos` : '-';
+      document.getElementById('profile-income').textContent = profile.income ? formatCurrencyMXN(profile.income) : '-';
+      document.getElementById('profile-capacity').textContent = profile.monthlyCapacity ? formatCurrencyMXN(profile.monthlyCapacity) : '-';
+      document.getElementById('profile-risk').textContent = profile.risk;
+    }
+
+    function renderQuote() {
+      const payload = currentPayload();
+      document.getElementById('quote-preview').innerHTML = payload.quotes.map((item, index) => `
+        <article class="quote-card ${index === 0 ? 'featured' : ''}">
+          <span class="badge ${index === 0 ? 'badge-accent' : 'badge-success'}">${escHtml(item.title)}</span>
+          <div>
+            <span class="quote-value">${formatCurrencyMXN(item.monthly)}</span>
+            <span class="quote-label">${escHtml(item.subtitle)}</span>
+          </div>
+          <div class="quote-row"><span>Aportacion anual</span><strong>${formatCurrencyMXN(item.annual)}</strong></div>
+          <div class="quote-row"><span>Aportacion acumulada</span><strong>${formatCurrencyMXN(item.accumulated)}</strong></div>
+          <div class="quote-row"><span>Saldo proyectado</span><strong>${formatCurrencyMXN(item.projected)}</strong></div>
+          <div class="quote-row"><span>Saldo neto ref.</span><strong>${formatCurrencyMXN(item.net)}</strong></div>
+          <div class="quote-row"><span>Beneficio fiscal ref.</span><strong>${formatCurrencyMXN(item.taxBenefitAccumulated)}</strong></div>
+          <div class="quote-row"><span>Edad final</span><strong>${item.endAge} anos</strong></div>
+        </article>
+      `).join('');
+      document.getElementById('quote-disclaimer').textContent = pprDisclaimer();
+    }
+
+    function currentPayload() {
+      return pprQuotePayload({
+        fullName: profile.name || document.getElementById('form-full-name').value || 'Nombre Completo',
+        age: Number(profile.age || document.getElementById('form-age').value || 32),
+        income: Number(profile.income || document.getElementById('form-income').value || 0),
+        monthlyCapacity: Number(profile.monthlyCapacity || document.getElementById('form-monthly').value || 4000),
+        isrRate: Number(profile.isrRate || Number(document.getElementById('form-isr').value) / 100 || 0.3),
+        risk: profile.risk || document.getElementById('form-risk').value || 'moderado',
+        inflationIncrease: profile.inflationIncrease || document.getElementById('form-inflation').checked,
+      });
+    }
+
+    function syncFormFromProfile() {
+      document.getElementById('form-full-name').value = profile.name || '';
+      document.getElementById('form-age').value = profile.age || 32;
+      document.getElementById('form-income').value = profile.income || 25000;
+      document.getElementById('form-monthly').value = profile.monthlyCapacity || 4000;
+      document.getElementById('form-isr').value = Math.round((profile.isrRate || 0.3) * 100);
+      document.getElementById('form-risk').value = profile.risk || 'moderado';
+      document.getElementById('form-inflation').checked = Boolean(profile.inflationIncrease);
+    }
+
+    function syncProfileFromForm() {
+      profile.name = document.getElementById('form-full-name').value.trim();
+      profile.age = Number(document.getElementById('form-age').value || 0);
+      profile.income = Number(document.getElementById('form-income').value || 0);
+      profile.monthlyCapacity = Number(document.getElementById('form-monthly').value || 4000);
+      profile.isrRate = Number(document.getElementById('form-isr').value || 30) / 100;
+      profile.risk = document.getElementById('form-risk').value;
+      profile.inflationIncrease = document.getElementById('form-inflation').checked;
+      renderProfile();
+      renderQuote();
+    }
+
+    function generatePdf() {
+      syncProfileFromForm();
+      localStorage.setItem('ts_ppr_quote', JSON.stringify(currentPayload()));
+      window.open('/admin/ppr-quote.html', '_blank', 'noopener,noreferrer');
+    }
+
+    function renderPrompts() {
+      document.getElementById('prompt-row').innerHTML = promptSuggestions.map(prompt => `
+        <button class="prompt-chip" type="button" data-prompt="${escHtml(prompt)}">${escHtml(prompt)}</button>
+      `).join('');
+    }
+
+    document.getElementById('sandbox-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const input = document.getElementById('sandbox-input');
+      const body = input.value.trim();
+      if (!body) return;
+      input.value = '';
+      addUser(body);
+    });
+
+    document.getElementById('prompt-row').addEventListener('click', event => {
+      const btn = event.target.closest('[data-prompt]');
+      if (!btn) return;
+      addUser(btn.dataset.prompt);
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', reset);
+    document.getElementById('pdf-btn').addEventListener('click', generatePdf);
+    document.querySelectorAll('#form-full-name,#form-age,#form-income,#form-isr,#form-monthly,#form-risk,#form-inflation').forEach(el => {
+      el.addEventListener('input', syncProfileFromForm);
+      el.addEventListener('change', syncProfileFromForm);
+    });
+
+    reset();
+  </script>
+</body>
+</html>

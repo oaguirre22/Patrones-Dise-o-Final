@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chatbot - Tech &amp; Sells</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="sidebar" data-sidebar></aside>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div>
+          <p class="breadcrumb">Admin / IA</p>
+          <h1 class="page-title">Chatbot</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" data-logout type="button"></button>
+        </div>
+      </header>
+
+      <main class="content stack">
+        <section class="bot-editor-grid">
+          <form class="bot-profile-card stack" id="bot-form">
+            <div class="panel-header">
+              <div>
+                <h2 class="section-title">Personalidad y parametros</h2>
+                <p class="section-subtitle">Ajustes para que la IA conteste distinto segun cada cliente</p>
+              </div>
+              <button class="btn btn-primary" id="save-btn" type="submit"></button>
+            </div>
+
+            <label class="field">
+              Tono del asesor
+              <select class="select" id="chatbot_tone">
+                <option value="consultivo">Consultivo y claro</option>
+                <option value="cercano">Cercano y humano</option>
+                <option value="premium">Premium y ejecutivo</option>
+                <option value="educativo">Educativo y paciente</option>
+              </select>
+            </label>
+
+            <label class="field">
+              Temperatura creativa
+              <span class="range-row">
+                <input class="range" id="chatbot_temperature" type="range" min="0" max="1" step="0.05" value="0.45">
+                <strong class="badge badge-accent" id="temperature-label">0.45</strong>
+              </span>
+            </label>
+
+            <label class="field">
+              Mensajes de contexto al LLM
+              <span class="range-row">
+                <input class="range" id="chatbot_context_messages" type="range" min="3" max="20" step="1" value="8">
+                <strong class="badge badge-accent" id="context-label">8</strong>
+              </span>
+            </label>
+
+            <label class="field">
+              Algoritmo de respuesta
+              <select class="select" id="chatbot_algorithm_mode">
+                <option value="score_then_script">Score + guion dinamico</option>
+                <option value="rules_first">Reglas primero, IA despues</option>
+                <option value="qualify_first">Calificar antes de vender</option>
+                <option value="handoff_aggressive">Handoff rapido a asesor</option>
+              </select>
+            </label>
+
+            <div class="field-grid">
+              <label class="field">
+                Preguntas maximas antes de cotizar
+                <select class="select" id="chatbot_max_questions">
+                  <option value="2">2 preguntas</option>
+                  <option value="3">3 preguntas</option>
+                  <option value="4">4 preguntas</option>
+                </select>
+              </label>
+              <label class="field">
+                Estilo ante objeciones
+                <select class="select" id="chatbot_objection_style">
+                  <option value="educar">Educar sin presionar</option>
+                  <option value="comparar">Comparar escenarios</option>
+                  <option value="asesor">Ofrecer asesor</option>
+                  <option value="microcommit">Pedir micro-compromiso</option>
+                </select>
+              </label>
+              <label class="field">
+                Estrategia de mensualidades
+                <select class="select" id="chatbot_quote_strategy">
+                  <option value="capacity">Alrededor de capacidad declarada</option>
+                  <option value="examples">Ejemplos 3000 / 4000 / 6000</option>
+                  <option value="conservative">Conservadora</option>
+                  <option value="growth">Mayor crecimiento</option>
+                </select>
+              </label>
+              <label class="field">
+                Nivel de compliance
+                <select class="select" id="chatbot_compliance_level">
+                  <option value="strict">Estricto: sin prometer rendimientos</option>
+                  <option value="balanced">Balanceado</option>
+                  <option value="demo">Demo comercial</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field">
+              Datos necesarios para plantilla PPR
+              <textarea class="textarea mono" id="chatbot_required_fields" rows="4">nombre, edad, ingreso mensual aproximado, capacidad de ahorro mensual, objetivo de retiro, horizonte de 25 anos, tolerancia al riesgo</textarea>
+            </label>
+
+            <label class="field">
+              Voz de marca
+              <textarea class="textarea" id="chatbot_brand_voice" rows="5">Eres Sofia, una asesora mexicana de Tech & Sells. Hablas natural, haces una pregunta al final, no prometes rendimientos y ayudas a decidir si conviene retiro patrimonial o Ley 73.</textarea>
+            </label>
+
+            <label class="field">
+              Reglas de decision
+              <textarea class="textarea mono" id="chatbot_rules" rows="8">SI menciona edad e ingreso -> ofrecer cotizacion preliminar.
+SI no menciona ingreso -> preguntar si supera $12,000 mensuales.
+SI menciona agenda/cita -> resumir contexto y pasar a asesor.
+SI menciona Ley 73/IMSS/1997 -> cambiar a flujo de pension.
+SI el cliente esta frio -> nutrir con una idea y cerrar con pregunta.</textarea>
+            </label>
+          </form>
+
+          <aside class="bot-preview">
+            <div>
+              <h2 class="section-title">Vista de respuesta</h2>
+              <p class="section-subtitle">Simulacion del comportamiento esperado</p>
+            </div>
+            <div class="message-row user">
+              <div class="message-bubble">
+                <div class="message-body">Tengo 32 anos, gano arriba de 12 mil y quiero saber si me conviene empezar un plan.</div>
+                <div class="message-meta"><time>Cliente</time></div>
+              </div>
+            </div>
+            <div class="message-row bot">
+              <div class="message-bubble">
+                <div class="message-body" id="preview-response"></div>
+                <div class="message-meta"><span class="badge badge-accent">IA</span><span id="preview-mode"></span></div>
+              </div>
+            </div>
+            <div class="quote-grid" id="chatbot-quote-preview"></div>
+            <p class="quote-disclaimer" id="chatbot-disclaimer"></p>
+          </aside>
+        </section>
+
+        <section class="panel stack">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Como decide contestar</h2>
+              <p class="section-subtitle">Modelo explicable para mostrar al cliente que no es un bot generico</p>
+            </div>
+          </div>
+          <div class="decision-flow">
+            <div class="decision-step">
+              <span class="roadmap-node">1</span>
+              <div><strong>Extraer senales</strong><p>Edad, ingreso, presupuesto, producto, Ley 73, intencion de agenda y objeciones.</p></div>
+            </div>
+            <div class="decision-step">
+              <span class="roadmap-node">2</span>
+              <div><strong>Clasificar etapa</strong><p>Descubrimiento, nutricion, cotizacion preliminar, handoff o reactivacion.</p></div>
+            </div>
+            <div class="decision-step">
+              <span class="roadmap-node">3</span>
+              <div><strong>Elegir respuesta</strong><p>Usa reglas comerciales y despues el LLM redacta con el tono configurado.</p></div>
+            </div>
+            <div class="decision-step">
+              <span class="roadmap-node">4</span>
+              <div><strong>Cerrar con pregunta</strong><p>Cada mensaje empuja el siguiente dato util sin sentirse robotico.</p></div>
+            </div>
+          </div>
+        </section>
+
+        <p id="error-msg" class="alert"></p>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      fetchJson,
+      formatCurrencyMXN,
+      icon,
+      mountAdminShell,
+      pprDisclaimer,
+      pprOptionsFromProfile,
+      setButtonBusy,
+      showError,
+      showToast,
+    } from './shared.js';
+
+    const keys = [
+      'chatbot_tone',
+      'chatbot_temperature',
+      'chatbot_context_messages',
+      'chatbot_algorithm_mode',
+      'chatbot_max_questions',
+      'chatbot_objection_style',
+      'chatbot_quote_strategy',
+      'chatbot_compliance_level',
+      'chatbot_required_fields',
+      'chatbot_brand_voice',
+      'chatbot_rules',
+    ];
+
+    mountAdminShell('chatbot');
+    document.getElementById('save-btn').innerHTML = `${icon('check')}<span>Guardar ajustes</span>`;
+
+    async function load() {
+      try {
+        const rows = await fetchJson('/api/admin/config');
+        if (!rows) return;
+        const map = new Map(rows.map(row => [row.key, row.value]));
+        keys.forEach(key => {
+          const el = document.getElementById(key);
+          if (el && map.has(key)) el.value = map.get(key);
+        });
+        syncLabels();
+        renderPreview();
+      } catch (err) {
+        showError('error-msg', err.message);
+      }
+    }
+
+    async function save() {
+      const btn = document.getElementById('save-btn');
+      setButtonBusy(btn, true, 'Guardando');
+      try {
+        for (const key of keys) {
+          const value = document.getElementById(key).value;
+          await fetchJson('/api/admin/config', {
+            method: 'POST',
+            body: JSON.stringify({ key, value }),
+          });
+        }
+        showToast('Configuracion del chatbot guardada');
+      } catch (err) {
+        showError('error-msg', err.message);
+        showToast(err.message, 'error');
+      } finally {
+        setButtonBusy(btn, false);
+      }
+    }
+
+    function syncLabels() {
+      document.getElementById('temperature-label').textContent = Number(document.getElementById('chatbot_temperature').value).toFixed(2);
+      document.getElementById('context-label').textContent = document.getElementById('chatbot_context_messages').value;
+    }
+
+    function renderPreview() {
+      const tone = document.getElementById('chatbot_tone').value;
+      const temp = Number(document.getElementById('chatbot_temperature').value);
+      const map = {
+        consultivo: 'Por tu edad e ingreso, estas en un buen momento para empezar a construir patrimonio de largo plazo.',
+        cercano: 'Va, con 32 anos y ese ingreso ya tienes una base interesante para empezar sin sentirlo pesado mes a mes.',
+        premium: 'Con ese perfil, la estrategia puede enfocarse en disciplina mensual, proteccion patrimonial y seguimiento con asesor.',
+        educativo: 'La ventaja de empezar a los 32 es que el tiempo trabaja a tu favor; la aportacion puede crecer de forma gradual.',
+      };
+      const creativity = temp > 0.7 ? 'Te puedo dar una ruta preliminar y despues ajustarla con un asesor.' : 'Para darte una recomendacion responsable, primero armaria una cotizacion preliminar.';
+      const maxQuestions = document.getElementById('chatbot_max_questions').value;
+      document.getElementById('preview-response').textContent = `${map[tone]} ${creativity} Para no hacerte mil preguntas, primero validaria edad, ingreso aproximado y cuanto te sentirias comodo aportando. ¿Te gustaria que lo calculemos con 3 opciones mensuales?`;
+      document.getElementById('preview-mode').textContent = document.getElementById('chatbot_algorithm_mode').selectedOptions[0].textContent;
+      renderQuotePreview(maxQuestions);
+    }
+
+    function renderQuotePreview(maxQuestions) {
+      const strategy = document.getElementById('chatbot_quote_strategy').value;
+      const base = strategy === 'examples' ? 4000 : strategy === 'conservative' ? 3000 : strategy === 'growth' ? 6000 : 3500;
+      const options = pprOptionsFromProfile({ age: 32, monthlyCapacity: base, years: 25 });
+      document.getElementById('chatbot-quote-preview').innerHTML = options.map((item, index) => `
+        <article class="quote-card ${index === 1 ? 'featured' : ''}">
+          <span class="badge ${index === 1 ? 'badge-accent' : 'badge-muted'}">${index === 0 ? 'Ligero' : index === 1 ? 'Balanceado' : 'Acelerado'}</span>
+          <div>
+            <span class="quote-value">${formatCurrencyMXN(item.monthly)}</span>
+            <span class="quote-label">aportacion mensual</span>
+          </div>
+          <div class="quote-row"><span>Aportacion 25 anos</span><strong>${formatCurrencyMXN(item.accumulated)}</strong></div>
+          <div class="quote-row"><span>Saldo proyectado</span><strong>${formatCurrencyMXN(item.projected)}</strong></div>
+          <div class="quote-row"><span>Edad final</span><strong>${item.endAge} anos</strong></div>
+        </article>
+      `).join('');
+      document.getElementById('chatbot-disclaimer').textContent = `${pprDisclaimer()} Configurado para maximo ${maxQuestions} preguntas antes de cotizacion.`;
+    }
+
+    document.getElementById('bot-form').addEventListener('submit', event => {
+      event.preventDefault();
+      save();
+    });
+    document.getElementById('bot-form').addEventListener('input', () => {
+      syncLabels();
+      renderPreview();
+    });
+
+    load();
+  </script>
+</body>
+</html>

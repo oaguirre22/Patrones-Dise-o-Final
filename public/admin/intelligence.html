@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inteligencia - Tech &amp; Sells</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="sidebar" data-sidebar></aside>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div>
+          <p class="breadcrumb">Admin / Datos</p>
+          <h1 class="page-title">Inteligencia y ML</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" id="refresh-btn" type="button"></button>
+          <button class="btn btn-ghost" data-logout type="button"></button>
+        </div>
+      </header>
+
+      <main class="content stack">
+        <form class="panel stack" id="ml-form">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Configuracion de inteligencia</h2>
+              <p class="section-subtitle">Define que senales debe priorizar el modelo para buscar clientes y responder leads</p>
+            </div>
+            <button class="btn btn-primary" id="save-ml-btn" type="submit"></button>
+          </div>
+          <div class="field-grid">
+            <label class="field">
+              Objetivo principal
+              <select class="select" id="ml_primary_goal">
+                <option value="ppr_quote">Generar cotizacion PPR</option>
+                <option value="schedule">Conseguir agenda</option>
+                <option value="qualify">Calificar calidad del lead</option>
+                <option value="ley73">Detectar Ley 73</option>
+              </select>
+            </label>
+            <label class="field">
+              Modelo de scoring
+              <select class="select" id="ml_scoring_model">
+                <option value="rules_v1">Reglas explicables v1</option>
+                <option value="weighted_fit">Fit ponderado</option>
+                <option value="lookalike">Lookalike de clientes buenos</option>
+                <option value="objection_first">Objeciones primero</option>
+              </select>
+            </label>
+            <label class="field">
+              Senal mas importante
+              <select class="select" id="ml_top_signal">
+                <option value="income">Ingreso</option>
+                <option value="age">Edad</option>
+                <option value="schedule">Intencion de agenda</option>
+                <option value="budget">Capacidad mensual</option>
+                <option value="product">Interes PPR/Ley 73</option>
+              </select>
+            </label>
+            <label class="field">
+              Minimo de datos antes de cotizar
+              <select class="select" id="ml_min_fields">
+                <option value="2">2 datos</option>
+                <option value="3">3 datos</option>
+                <option value="4">4 datos</option>
+                <option value="5">5 datos</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            Datos a extraer de cada conversacion
+            <textarea class="textarea" id="ml_extract_fields" rows="3">edad, ingreso mensual, capacidad de ahorro, objetivo, horizonte, riesgo, producto de interes, objecion, intencion de agenda</textarea>
+          </label>
+        </form>
+
+        <section class="panel stack">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">De mensajes a conocimiento</h2>
+              <p class="section-subtitle">Extraccion local sobre conversaciones recientes para demostrar el pipeline de datos</p>
+            </div>
+          </div>
+          <div class="data-pipeline">
+            <article class="pipeline-card">
+              <span class="insight-icon" id="pipe-db-icon"></span>
+              <h3>Base de datos</h3>
+              <p>Usuarios, conversaciones, mensajes, logs, plantillas y configuracion.</p>
+            </article>
+            <article class="pipeline-card">
+              <span class="insight-icon" id="pipe-clean-icon"></span>
+              <h3>Limpieza</h3>
+              <p>Normalizacion de texto, deduplicacion y contexto por conversacion.</p>
+            </article>
+            <article class="pipeline-card">
+              <span class="insight-icon" id="pipe-features-icon"></span>
+              <h3>Features</h3>
+              <p>Edad, ingreso, producto, intencion, presupuesto, canal y respuesta.</p>
+            </article>
+            <article class="pipeline-card">
+              <span class="insight-icon" id="pipe-model-icon"></span>
+              <h3>Modelo ML</h3>
+              <p>Scoring, clustering de buyer personas y prediccion de agenda.</p>
+            </article>
+            <article class="pipeline-card">
+              <span class="insight-icon" id="pipe-action-icon"></span>
+              <h3>Accion</h3>
+              <p>Pregunta recomendada, handoff, reactivacion o nutricion automatizada.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="insight-grid">
+          <article class="insight-card blue">
+            <span class="insight-icon" id="metric-records-icon"></span>
+            <span class="insight-value" id="metric-records">0</span>
+            <h3>conversaciones analizadas</h3>
+            <p>Datos usados para extraer señales.</p>
+          </article>
+          <article class="insight-card green">
+            <span class="insight-icon" id="metric-score-icon"></span>
+            <span class="insight-value" id="metric-score">0</span>
+            <h3>score promedio</h3>
+            <p>Calidad heuristica del lead.</p>
+          </article>
+          <article class="insight-card amber">
+            <span class="insight-icon" id="metric-complete-icon"></span>
+            <span class="insight-value" id="metric-complete">0%</span>
+            <h3>datos completos</h3>
+            <p>Leads con señales suficientes.</p>
+          </article>
+          <article class="insight-card pink">
+            <span class="insight-icon" id="metric-top-icon"></span>
+            <span class="insight-value" id="metric-top">-</span>
+            <h3>tema dominante</h3>
+            <p>Lo que mas preguntan los clientes.</p>
+          </article>
+        </section>
+
+        <section class="ops-grid">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="section-title">Extraccion por lead</h2>
+                <p class="section-subtitle">Informacion relevante obtenida de los mensajes contestados</p>
+              </div>
+            </div>
+            <div id="extract-list" class="extract-list">
+              <div class="skeleton skeleton-row"></div>
+              <div class="skeleton skeleton-row"></div>
+            </div>
+          </article>
+
+          <aside class="panel stack">
+            <div>
+              <h2 class="section-title">Palabras y objeciones</h2>
+              <p class="section-subtitle">Nube de señales para entrenar buyer personas</p>
+            </div>
+            <div class="keyword-cloud" id="keyword-cloud"></div>
+            <div class="insight-list" id="objection-list"></div>
+          </aside>
+        </section>
+
+        <p id="error-msg" class="alert"></p>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      avatarHtml,
+      conversationName,
+      escHtml,
+      fetchJson,
+      icon,
+      leadIntelligence,
+      mountAdminShell,
+      normalizeText,
+      setButtonBusy,
+      showError,
+      showToast,
+    } from './shared.js';
+
+    mountAdminShell('intelligence');
+    document.getElementById('refresh-btn').innerHTML = `${icon('refreshCw')}<span>Actualizar</span>`;
+    document.getElementById('save-ml-btn').innerHTML = `${icon('check')}<span>Guardar inteligencia</span>`;
+    document.getElementById('pipe-db-icon').innerHTML = icon('database');
+    document.getElementById('pipe-clean-icon').innerHTML = icon('sparkles');
+    document.getElementById('pipe-features-icon').innerHTML = icon('hash');
+    document.getElementById('pipe-model-icon').innerHTML = icon('brain');
+    document.getElementById('pipe-action-icon').innerHTML = icon('arrowRight');
+    document.getElementById('metric-records-icon').innerHTML = icon('database');
+    document.getElementById('metric-score-icon').innerHTML = icon('activity');
+    document.getElementById('metric-complete-icon').innerHTML = icon('check');
+    document.getElementById('metric-top-icon').innerHTML = icon('messageSquare');
+
+    async function load() {
+      document.getElementById('error-msg').style.display = 'none';
+      try {
+        await loadMlConfig();
+        const rows = await fetchJson('/api/admin/conversations?limit=30&offset=0');
+        if (!rows) return;
+        const enriched = await Promise.all(rows.map(async row => {
+          try {
+            const detail = await fetchJson(`/api/admin/conversations/${encodeURIComponent(row.id)}`);
+            const messages = detail?.messages ?? [];
+            return { ...row, messages, intel: leadIntelligence(row, messages) };
+          } catch {
+            return { ...row, messages: [], intel: leadIntelligence(row, []) };
+          }
+        }));
+        renderMetrics(enriched);
+        renderExtracts(enriched);
+        renderKeywords(enriched);
+        renderObjections(enriched);
+      } catch (err) {
+        showError('error-msg', err.message);
+      }
+    }
+
+    async function loadMlConfig() {
+      const rows = await fetchJson('/api/admin/config');
+      if (!rows) return;
+      const map = new Map(rows.map(row => [row.key, row.value]));
+      ['ml_primary_goal', 'ml_scoring_model', 'ml_top_signal', 'ml_min_fields', 'ml_extract_fields'].forEach(key => {
+        const el = document.getElementById(key);
+        if (el && map.has(key)) el.value = map.get(key);
+      });
+    }
+
+    async function saveMlConfig() {
+      const btn = document.getElementById('save-ml-btn');
+      setButtonBusy(btn, true, 'Guardando');
+      try {
+        for (const key of ['ml_primary_goal', 'ml_scoring_model', 'ml_top_signal', 'ml_min_fields', 'ml_extract_fields']) {
+          await fetchJson('/api/admin/config', {
+            method: 'POST',
+            body: JSON.stringify({ key, value: document.getElementById(key).value }),
+          });
+        }
+        showToast('Configuracion de inteligencia guardada');
+      } catch (err) {
+        showError('error-msg', err.message);
+      } finally {
+        setButtonBusy(btn, false);
+      }
+    }
+
+    function renderMetrics(rows) {
+      const avg = rows.length ? Math.round(rows.reduce((sum, row) => sum + row.intel.score, 0) / rows.length) : 0;
+      const complete = rows.filter(row => row.intel.signals.filter(signal => signal.active).length >= 3).length;
+      const top = topKeywords(rows, 1)[0]?.word ?? '-';
+      document.getElementById('metric-records').textContent = rows.length;
+      document.getElementById('metric-score').textContent = `${avg}/100`;
+      document.getElementById('metric-complete').textContent = rows.length ? `${Math.round((complete / rows.length) * 100)}%` : '0%';
+      document.getElementById('metric-top').textContent = top;
+    }
+
+    function renderExtracts(rows) {
+      const target = document.getElementById('extract-list');
+      if (!rows.length) {
+        target.innerHTML = '<div class="empty-state">No hay conversaciones para analizar</div>';
+        return;
+      }
+      target.innerHTML = rows.slice(0, 10).map((row, index) => {
+        const name = conversationName(row);
+        const activeSignals = row.intel.signals.filter(signal => signal.active).map(signal => signal.label);
+        return `
+          <article class="extract-card" style="animation-delay:${index * 24}ms">
+            <div class="extract-head">
+              <div class="contact-cell">
+                ${avatarHtml(name)}
+                <div>
+                  <h3 class="extract-title">${escHtml(name)}</h3>
+                  <span class="contact-meta">${escHtml(row.intel.segment)} · ${row.intel.score} pts</span>
+                </div>
+              </div>
+              <a class="btn btn-ghost btn-icon" href="/admin/conversation.html?id=${encodeURIComponent(row.id)}">${icon('arrowRight')}</a>
+            </div>
+            <div class="target-list">
+              ${(activeSignals.length ? activeSignals : ['Sin señales suficientes']).map(label => `<span class="pill badge-muted">${escHtml(label)}</span>`).join('')}
+            </div>
+            <p class="action-note">${escHtml(row.intel.nextAction)}</p>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function topKeywords(rows, limit = 18) {
+      const stop = new Set(['hola', 'para', 'sobre', 'quiero', 'saber', 'tengo', 'como', 'este', 'esta', 'puedo', 'gracias', 'asesor']);
+      const counts = new Map();
+      rows.flatMap(row => row.messages).forEach(message => {
+        normalizeText(message.body).split(/[^a-z0-9]+/).filter(word => word.length > 4 && !stop.has(word)).forEach(word => {
+          counts.set(word, (counts.get(word) || 0) + 1);
+        });
+      });
+      return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([word, count]) => ({ word, count }));
+    }
+
+    function renderKeywords(rows) {
+      const words = topKeywords(rows);
+      document.getElementById('keyword-cloud').innerHTML = words.length
+        ? words.map(item => `<span class="keyword-chip">${escHtml(item.word)} · ${item.count}</span>`).join('')
+        : '<span class="muted">Sin palabras clave todavia</span>';
+    }
+
+    function renderObjections(rows) {
+      const objectionPatterns = [
+        { label: 'precio / presupuesto', regex: /caro|precio|cuesta|presupuesto|dinero|pagar/i },
+        { label: 'tiempo / edad', regex: /tiempo|edad|tarde|joven|mayor/i },
+        { label: 'confianza', regex: /seguro|confianza|riesgo|garantia|rendimiento/i },
+        { label: 'agenda', regex: /despues|luego|mañana|manana|ocupado|cita/i },
+      ];
+      const items = objectionPatterns.map(item => ({
+        ...item,
+        count: rows.flatMap(row => row.messages).filter(message => item.regex.test(message.body)).length,
+      }));
+      const max = Math.max(1, ...items.map(item => item.count));
+      document.getElementById('objection-list').innerHTML = items.map(item => `
+        <article class="intent-card">
+          <div class="intent-head">
+            <h3 class="intent-title">${escHtml(item.label)}</h3>
+            <span class="badge badge-muted">${item.count}</span>
+          </div>
+          <div class="intent-bar"><span class="intent-fill" style="--value:${Math.round((item.count / max) * 100)}%"></span></div>
+        </article>
+      `).join('');
+    }
+
+    document.getElementById('refresh-btn').addEventListener('click', load);
+    document.getElementById('ml-form').addEventListener('submit', event => {
+      event.preventDefault();
+      saveMlConfig();
+    });
+    load();
+  </script>
+</body>
+</html>

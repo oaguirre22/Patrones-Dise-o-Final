@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuracion - Tech &amp; Sells</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="sidebar" data-sidebar></aside>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div>
+          <p class="breadcrumb">Admin / Ajustes</p>
+          <h1 class="page-title">Configuracion</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" data-logout type="button"></button>
+        </div>
+      </header>
+
+      <main class="content stack">
+        <p id="error-msg" class="alert"></p>
+
+        <section class="panel stack">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Policy cockpit</h2>
+              <p class="section-subtitle">Reglas comerciales que vuelven seguro y vendible el bot</p>
+            </div>
+          </div>
+          <div class="gap-grid">
+            <article class="gap-card">
+              <span class="insight-icon" id="policy-guardrails-icon"></span>
+              <h3>Guardrails IA</h3>
+              <p>Agente especifico para retiro, Ley 73, cotizacion preliminar y agenda.</p>
+              <span class="pill badge-success">Meta-safe</span>
+            </article>
+            <article class="gap-card">
+              <span class="insight-icon" id="policy-handoff-icon"></span>
+              <h3>Handoff humano</h3>
+              <p>Cuando el lead esta listo, se entrega a asesor con contexto resumido.</p>
+              <span class="pill badge-accent">ventas</span>
+            </article>
+            <article class="gap-card">
+              <span class="insight-icon" id="policy-window-icon"></span>
+              <h3>Ventana +24h</h3>
+              <p>Plantillas utility/marketing para reactivar sin romper reglas de WhatsApp.</p>
+              <span class="pill badge-warning">plantillas</span>
+            </article>
+            <article class="gap-card">
+              <span class="insight-icon" id="policy-speed-icon"></span>
+              <h3>Respuesta &lt; 3s</h3>
+              <p>La velocidad mantiene el engagement y evita perder leads baratos.</p>
+              <span class="pill badge-info">SLA</span>
+            </article>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Credenciales Meta</h2>
+              <p class="section-subtitle">Campos sensibles enmascarados</p>
+            </div>
+          </div>
+          <div class="credential-grid" id="credentials-grid">
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Claves runtime</h2>
+              <p class="section-subtitle">Valores configurables del panel</p>
+            </div>
+            <button class="btn btn-ghost" id="refresh-btn" type="button"></button>
+          </div>
+          <div class="config-grid" id="config-grid">
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+          </div>
+        </section>
+
+        <section class="add-config-card">
+          <div>
+            <h2 class="section-title">Agregar nueva configuracion</h2>
+            <p class="section-subtitle">Crea o actualiza una clave por nombre</p>
+          </div>
+          <form class="form-row" id="config-form">
+            <input class="input" id="cfg-key" placeholder="Clave" autocomplete="off" required>
+            <input class="input" id="cfg-val" placeholder="Valor" autocomplete="off" required>
+            <button class="btn btn-primary" id="add-config-btn" type="submit"></button>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      escHtml,
+      fetchJson,
+      formatDate,
+      icon,
+      mountAdminShell,
+      setButtonBusy,
+      showError,
+      showToast,
+    } from './shared.js';
+
+    const META_KEYS = ['META_WABA_ID', 'META_ACCESS_TOKEN', 'META_VERIFY_TOKEN', 'META_PHONE_NUMBER_ID'];
+    let rows = [];
+
+    mountAdminShell('config');
+    document.getElementById('refresh-btn').innerHTML = `${icon('refreshCw')}<span>Actualizar</span>`;
+    document.getElementById('add-config-btn').innerHTML = `${icon('plus')}<span>Guardar</span>`;
+    document.getElementById('policy-guardrails-icon').innerHTML = icon('shield');
+    document.getElementById('policy-handoff-icon').innerHTML = icon('users');
+    document.getElementById('policy-window-icon').innerHTML = icon('clock');
+    document.getElementById('policy-speed-icon').innerHTML = icon('zap');
+
+    async function load() {
+      const errEl = document.getElementById('error-msg');
+      errEl.style.display = 'none';
+      try {
+        rows = await fetchJson('/api/admin/config');
+        if (!rows) return;
+        renderCredentials();
+        renderConfigCards();
+      } catch (err) {
+        showError('error-msg', err.message);
+      }
+    }
+
+    function rowMap() {
+      return new Map(rows.map(row => [row.key, row]));
+    }
+
+    function isSensitive(key) {
+      return /token|secret|password|access/i.test(key);
+    }
+
+    function renderCredentials() {
+      const map = rowMap();
+      document.getElementById('credentials-grid').innerHTML = META_KEYS.map(key => {
+        const row = map.get(key);
+        return configCardHtml({
+          key,
+          value: row?.value ?? '',
+          updated_at: row?.updated_at,
+          credential: true,
+        });
+      }).join('');
+    }
+
+    function renderConfigCards() {
+      const regularRows = rows.filter(row => !META_KEYS.includes(row.key));
+      const grid = document.getElementById('config-grid');
+      if (!regularRows.length) {
+        grid.innerHTML = '<div class="empty-state">Sin claves runtime guardadas</div>';
+        return;
+      }
+      grid.innerHTML = regularRows.map(row => configCardHtml(row)).join('');
+    }
+
+    function configCardHtml(row) {
+      const type = isSensitive(row.key) ? 'password' : 'text';
+      const updated = row.updated_at ? formatDate(row.updated_at) : 'Sin guardar';
+      return `
+        <form class="config-card" data-config-card data-key="${escHtml(row.key)}">
+          <div class="config-key">
+            <code>${escHtml(row.key)}</code>
+            <span class="badge ${row.credential ? 'badge-accent' : 'badge-muted'}">${row.credential ? 'Meta' : 'Runtime'}</span>
+          </div>
+          <label class="field">
+            Valor
+            <input class="input" type="${type}" name="value" value="${escHtml(row.value ?? '')}" autocomplete="off">
+          </label>
+          <div class="button-row">
+            <span class="muted mono">Actualizado: ${updated}</span>
+            <button class="btn btn-primary" type="submit">${icon('check')}<span>Guardar</span></button>
+          </div>
+        </form>
+      `;
+    }
+
+    async function saveConfig(key, value, card, button) {
+      setButtonBusy(button, true, 'Guardando');
+      try {
+        await fetchJson('/api/admin/config', {
+          method: 'POST',
+          body: JSON.stringify({ key, value }),
+        });
+        card?.classList.add('saved-flash');
+        window.setTimeout(() => card?.classList.remove('saved-flash'), 900);
+        showToast(`${key} guardado`);
+        await new Promise(resolve => window.setTimeout(resolve, 350));
+        await load();
+        return true;
+      } catch (err) {
+        showError('error-msg', err.message);
+        showToast(err.message, 'error');
+        return false;
+      } finally {
+        setButtonBusy(button, false);
+      }
+    }
+
+    document.body.addEventListener('submit', event => {
+      const card = event.target.closest('[data-config-card]');
+      if (!card) return;
+      event.preventDefault();
+      const key = card.dataset.key;
+      const value = new FormData(card).get('value');
+      saveConfig(key, value, card, card.querySelector('button[type="submit"]'));
+    });
+
+    document.getElementById('config-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const keyInput = document.getElementById('cfg-key');
+      const valueInput = document.getElementById('cfg-val');
+      const key = keyInput.value.trim();
+      const value = valueInput.value.trim();
+      if (!key) return;
+      const button = document.getElementById('add-config-btn');
+      const saved = await saveConfig(key, value, event.target, button);
+      if (saved) {
+        keyInput.value = '';
+        valueInput.value = '';
+      }
+    });
+
+    document.getElementById('refresh-btn').addEventListener('click', load);
+
+    load();
+  </script>
+</body>
+</html>

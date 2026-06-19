@@ -1,0 +1,10 @@
+.env
+.env.*
+.git
+.vercel
+.tools
+node_modules
+local.db
+local.db-shm
+local.db-wal
+npm-debug.log

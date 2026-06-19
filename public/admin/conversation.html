@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conversacion - Tech &amp; Sells</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="sidebar" data-sidebar></aside>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div>
+          <p class="breadcrumb">Admin / Conversaciones / Detalle</p>
+          <h1 class="page-title">Detalle de conversacion</h1>
+        </div>
+        <div class="topbar-actions">
+          <a class="btn btn-ghost" href="/admin/conversations.html" id="back-link"></a>
+          <button class="btn btn-ghost" data-logout type="button"></button>
+        </div>
+      </header>
+
+      <main class="content">
+        <p id="error-msg" class="alert"></p>
+
+        <section class="chat-layout">
+          <article class="chat-panel">
+            <div class="chat-titlebar" id="chat-titlebar">
+              <div>
+                <h2 class="section-title">Conversacion</h2>
+                <p class="section-subtitle">Cargando mensajes...</p>
+              </div>
+            </div>
+
+            <div class="chat-box" id="chat-box">
+              <div id="loading">
+                <div class="skeleton skeleton-row"></div>
+                <div class="skeleton skeleton-row"></div>
+                <div class="skeleton skeleton-row"></div>
+              </div>
+            </div>
+
+            <form class="reply-form" id="reply-form">
+              <textarea class="textarea" id="reply-text" placeholder="Escribe una respuesta..." rows="2" disabled></textarea>
+              <button class="btn btn-primary btn-round" id="send-btn" type="submit" aria-label="Enviar respuesta" disabled></button>
+            </form>
+          </article>
+
+          <aside class="conversation-side" id="info-panel">
+            <div class="profile-block">
+              <span class="skeleton" style="width:64px;height:64px;border-radius:999px"></span>
+              <span class="skeleton" style="width:160px;height:20px"></span>
+              <span class="skeleton" style="width:120px;height:18px"></span>
+            </div>
+          </aside>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      avatarHtml,
+      botBadge,
+      channelPill,
+      conversationName,
+      escHtml,
+      fetchJson,
+      formatDate,
+      formatMs,
+      icon,
+      leadIntelligence,
+      mountAdminShell,
+      showError,
+      showToast,
+      statusBadge,
+    } from './shared.js';
+
+    const id = new URLSearchParams(location.search).get('id');
+    if (!id) window.location.href = '/admin/conversations.html';
+
+    let currentConversation = null;
+    let currentMessages = [];
+    let botEnabled = true;
+
+    mountAdminShell('conversations');
+    document.getElementById('back-link').innerHTML = `${icon('arrowLeft')}<span>Volver</span>`;
+    document.getElementById('send-btn').innerHTML = icon('send');
+
+    async function load({ quiet = false } = {}) {
+      const errEl = document.getElementById('error-msg');
+      errEl.style.display = 'none';
+      if (!quiet) renderLoading();
+
+      try {
+        const data = await fetchJson(`/api/admin/conversations/${encodeURIComponent(id)}`);
+        if (!data) return;
+
+        currentConversation = data.conversation;
+        currentMessages = data.messages ?? [];
+        botEnabled = Number(currentConversation.bot_enabled) === 1;
+
+        renderHeader(currentConversation);
+        renderMessages(currentMessages);
+        renderInfo(currentConversation, currentMessages);
+        document.getElementById('reply-text').disabled = false;
+        document.getElementById('send-btn').disabled = false;
+      } catch (err) {
+        showError('error-msg', err.message);
+      }
+    }
+
+    function renderLoading() {
+      document.getElementById('chat-box').innerHTML = `
+        <div id="loading">
+          <div class="skeleton skeleton-row"></div>
+          <div class="skeleton skeleton-row"></div>
+          <div class="skeleton skeleton-row"></div>
+        </div>
+      `;
+    }
+
+    function renderHeader(conversation) {
+      const name = conversationName(conversation);
+      document.getElementById('chat-titlebar').innerHTML = `
+        <div class="contact-cell">
+          ${avatarHtml(name)}
+          <div>
+            <h2 class="section-title">${escHtml(name)}</h2>
+            <p class="section-subtitle">${escHtml(conversation.phone || conversation.external_id || '')}</p>
+          </div>
+        </div>
+        <div class="toolbar">
+          ${channelPill(conversation.channel)}
+          ${statusBadge(conversation.status)}
+        </div>
+      `;
+    }
+
+    function renderMessages(messages) {
+      const box = document.getElementById('chat-box');
+      if (!messages.length) {
+        box.innerHTML = '<div class="empty-state">Esta conversacion aun no tiene mensajes</div>';
+        return;
+      }
+
+      box.innerHTML = messages.map((message, index) => {
+        const isUser = message.direction === 'in';
+        const kind = isUser ? 'user' : message.llm_provider ? 'bot' : 'operator';
+        const previous = messages[index - 1];
+        const spacer = previous && previous.direction !== message.direction ? ' message-cluster-spacer' : '';
+        const assistantBadge = !isUser
+          ? `<span class="badge badge-accent">${message.llm_provider ? 'IA' : 'Operador'}</span>`
+          : '';
+        const provider = message.llm_provider ? `<span>${escHtml(message.llm_provider)}</span>` : '';
+        return `
+          <div class="message-row ${kind}${spacer}" style="animation-delay:${index * 20}ms">
+            <div class="message-bubble">
+              <div class="message-body">${escHtml(message.body)}</div>
+              <div class="message-meta">
+                ${assistantBadge}
+                ${provider}
+                <time>${formatDate(message.created_at)}</time>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderInfo(conversation, messages) {
+      const name = conversationName(conversation);
+      const intelligence = leadIntelligence(conversation, messages);
+      const responseTimes = messages
+        .map(message => Number(message.latency_ms || 0))
+        .filter(value => value > 0);
+      const avgResponse = responseTimes.length
+        ? responseTimes.reduce((sum, value) => sum + value, 0) / responseTimes.length
+        : 0;
+
+      document.getElementById('info-panel').innerHTML = `
+        <div class="profile-block">
+          ${avatarHtml(name, 'lg')}
+          <h2 class="profile-name">${escHtml(name)}</h2>
+          <p class="profile-meta">${escHtml(conversation.external_id || `Conversacion ${conversation.id}`)}</p>
+          ${botBadge(botEnabled)}
+        </div>
+
+        <div class="mini-metrics">
+          <div class="mini-metric">
+            <strong>${messages.length}</strong>
+            <span>mensajes</span>
+          </div>
+          <div class="mini-metric">
+            <strong>${formatMs(avgResponse)}</strong>
+            <span>respuesta prom.</span>
+          </div>
+        </div>
+
+        <div class="lead-score-card">
+          <div class="lead-score-ring" style="--score-value:${intelligence.score}%;--score-color:${intelligence.color}">
+            <div>
+              <strong>${intelligence.score}</strong>
+              <span>${escHtml(intelligence.label)}</span>
+            </div>
+          </div>
+          <div class="next-action">
+            <strong>${escHtml(intelligence.segment)}</strong>
+            <p>${escHtml(intelligence.nextAction)}</p>
+          </div>
+          <div class="signal-checklist">
+            ${intelligence.signals.map(signal => `
+              <div class="signal-check">
+                <span>${escHtml(signal.label)}</span>
+                <span class="badge ${signal.active ? 'badge-success' : 'badge-muted'}">
+                  ${signal.active ? icon('check') : icon('circle')}
+                  ${signal.active ? 'Detectado' : 'Pendiente'}
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="info-list">
+          <div class="info-item">
+            <span class="info-label">Canal</span>
+            <span class="info-value">${channelPill(conversation.channel)}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Estado</span>
+            <span class="info-value">${statusBadge(conversation.status)}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">User ID</span>
+            <span class="info-value mono">${escHtml(conversation.external_id || '-')}</span>
+          </div>
+          <div class="info-item">
+            <span class="info-label">Inicio</span>
+            <span class="info-value">${formatDate(conversation.opened_at)}</span>
+          </div>
+        </div>
+
+        <div class="side-actions">
+          <button class="btn ${botEnabled ? 'btn-outline' : 'btn-success'}" id="toggle-bot-btn" type="button">
+            ${icon(botEnabled ? 'pause' : 'play')}
+            <span>${botEnabled ? 'Pausar bot' : 'Reanudar bot'}</span>
+          </button>
+          <button class="btn btn-danger" id="close-conversation-btn" type="button" disabled>
+            ${icon('xCircle')}
+            <span>Cerrar conversacion</span>
+          </button>
+        </div>
+      `;
+    }
+
+    async function toggleBot() {
+      const btn = document.getElementById('toggle-bot-btn');
+      btn.disabled = true;
+      btn.classList.add('is-busy');
+      btn.innerHTML = `${icon('refreshCw')}<span>Actualizando</span>`;
+      try {
+        const res = await fetchJson(`/api/admin/conversations/${encodeURIComponent(id)}/toggle-bot`, { method: 'POST' });
+        botEnabled = Number(res?.bot_enabled) === 1;
+        currentConversation.bot_enabled = botEnabled ? 1 : 0;
+        renderInfo(currentConversation, currentMessages);
+        showToast(botEnabled ? 'Bot reanudado' : 'Bot pausado');
+      } catch (err) {
+        showError('error-msg', err.message);
+      }
+    }
+
+    document.getElementById('reply-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const textarea = document.getElementById('reply-text');
+      const body = textarea.value.trim();
+      if (!body) return;
+
+      const btn = document.getElementById('send-btn');
+      btn.disabled = true;
+      btn.classList.add('is-busy');
+      btn.innerHTML = icon('refreshCw');
+
+      try {
+        await fetchJson(`/api/admin/conversations/${encodeURIComponent(id)}/send`, {
+          method: 'POST',
+          body: JSON.stringify({ body }),
+        });
+        textarea.value = '';
+        currentMessages = [
+          ...currentMessages,
+          { direction: 'out', body, role: 'assistant', created_at: Math.floor(Date.now() / 1000) },
+        ];
+        renderMessages(currentMessages);
+        renderInfo(currentConversation, currentMessages);
+        showToast('Respuesta enviada');
+        load({ quiet: true });
+      } catch (err) {
+        showError('error-msg', err.message);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('is-busy');
+        btn.innerHTML = icon('send');
+      }
+    });
+
+    document.getElementById('info-panel').addEventListener('click', event => {
+      if (event.target.closest('#toggle-bot-btn')) toggleBot();
+    });
+
+    load();
+  </script>
+</body>
+</html>

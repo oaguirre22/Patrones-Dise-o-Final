@@ -1,0 +1,21 @@
+# Entorno
+.env
+.env.local
+
+# Base de datos local
+local.db
+local.db-shm
+local.db-wal
+
+# Dependencias
+node_modules/
+.tools/
+
+# Vercel
+.vercel/
+
+# OS
+.DS_Store
+Thumbs.db
+
+.vercel

@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cotizacion PPR - Tech &amp; Sells</title>
+  <style>
+    :root {
+      --ink: #18202f;
+      --muted: #667085;
+      --line: #d7dce7;
+      --soft: #f4f7fb;
+      --accent: #273b8f;
+      --accent-2: #6366f1;
+      --ok: #138a50;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: #eef2f7;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px;
+      background: #111827;
+    }
+
+    .toolbar button {
+      min-height: 36px;
+      padding: 0 14px;
+      color: white;
+      cursor: pointer;
+      background: #6366f1;
+      border: 0;
+      border-radius: 8px;
+      font-weight: 700;
+    }
+
+    .page {
+      width: 216mm;
+      min-height: 279mm;
+      padding: 12mm;
+      margin: 16px auto;
+      background: white;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
+    }
+
+    .doc-header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--accent);
+    }
+
+    .brand {
+      color: var(--accent);
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      color: white;
+      background: var(--accent);
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1 {
+      margin-top: 10px;
+      font-size: 18px;
+    }
+
+    h2 {
+      margin: 14px 0 8px;
+      color: var(--accent);
+      font-size: 13px;
+      text-transform: uppercase;
+    }
+
+    .quote-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .quote-box,
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .quote-box header {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 10px;
+      color: white;
+      background: var(--accent);
+    }
+
+    .quote-box:nth-child(2) header {
+      background: var(--ok);
+    }
+
+    .quote-body {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0;
+    }
+
+    .kv {
+      min-height: 42px;
+      padding: 8px 10px;
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .kv:nth-child(even) { border-right: 0; }
+
+    .kv span {
+      display: block;
+      color: var(--muted);
+      font-size: 9px;
+      text-transform: uppercase;
+    }
+
+    .kv strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: 5px 6px;
+      border: 1px solid var(--line);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--accent);
+      background: var(--soft);
+      font-size: 9px;
+      text-transform: uppercase;
+    }
+
+    td:first-child,
+    th:first-child {
+      text-align: center;
+    }
+
+    .data-table td {
+      font-size: 9px;
+    }
+
+    .notice {
+      padding: 8px 10px;
+      color: var(--muted);
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 9px;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 9px;
+      border-top: 1px solid var(--line);
+      padding-top: 8px;
+    }
+
+    .page-break {
+      page-break-before: always;
+    }
+
+    @media print {
+      body { background: white; }
+      .toolbar { display: none; }
+      .page {
+        width: auto;
+        min-height: auto;
+        padding: 0;
+        margin: 0;
+        box-shadow: none;
+      }
+      @page {
+        size: letter;
+        margin: 10mm;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button id="print-btn" type="button">Imprimir / Guardar PDF</button>
+    <button id="close-btn" type="button">Cerrar</button>
+  </div>
+
+  <main class="page" id="quote-root"></main>
+
+  <script type="module">
+    import {
+      escHtml,
+      formatCurrencyMXN,
+      formatDate,
+      pprAnnualRows,
+      pprDisclaimer,
+      pprQuotePayload,
+    } from './shared.js';
+
+    const stored = localStorage.getItem('ts_ppr_quote');
+    const payload = stored ? JSON.parse(stored) : pprQuotePayload({
+      fullName: 'Nombre Completo',
+      age: 32,
+      income: 25000,
+      monthlyCapacity: 4000,
+      isrRate: 0.3,
+      risk: 'moderado',
+    });
+
+    function pct(value) {
+      return `${Math.round(Number(value || 0) * 100)}%`;
+    }
+
+    function money(value) {
+      return formatCurrencyMXN(value).replace('MXN', '').trim();
+    }
+
+    function portfolioDistribution(quote) {
+      if (quote.portfolio === 'Dinamico') return '75% dinamico / 25% moderado';
+      if (quote.portfolio === 'Conservador') return '65% conservador / 35% moderado';
+      return '65% moderado / 35% dinamico';
+    }
+
+    function quoteBox(quote) {
+      return `
+        <section class="quote-box">
+          <header>
+            <div>
+              <strong>${escHtml(quote.title)}</strong>
+              <div>${escHtml(quote.subtitle)}</div>
+            </div>
+            <span class="badge">${quote.endAge} anos</span>
+          </header>
+          <div class="quote-body">
+            ${kv('Monto mensual', money(quote.monthly))}
+            ${kv('Periodicidad', 'Mensual')}
+            ${kv('Plazo comprometido', `${quote.years} anos`)}
+            ${kv('Aportacion acumulada', money(quote.accumulated))}
+            ${kv('Bono acreditado ref.', money(quote.bonus))}
+            ${kv('Saldo proyectado', money(quote.projected))}
+            ${kv('Saldo disponible neto ref.', money(quote.net))}
+            ${kv('Beneficio fiscal ref.', money(quote.taxBenefitAccumulated))}
+          </div>
+        </section>
+      `;
+    }
+
+    function kv(label, value) {
+      return `<div class="kv"><span>${escHtml(label)}</span><strong>${escHtml(value)}</strong></div>`;
+    }
+
+    function annualTable(quote) {
+      return `
+        <h2>${escHtml(quote.title)} - Tabla anual</h2>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ano</th>
+              <th>Edad</th>
+              <th>Aportacion anual</th>
+              <th>Aportacion acumulada</th>
+              <th>Saldo del fondo</th>
+              <th>Saldo disponible</th>
+              <th>Neto ref.</th>
+              <th>Beneficio fiscal ref.</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pprAnnualRows(quote).map(row => `
+              <tr>
+                <td>${row.year}</td>
+                <td>${row.age}</td>
+                <td>${money(row.annual)}</td>
+                <td>${money(row.accumulated)}</td>
+                <td>${money(row.fund)}</td>
+                <td>${money(row.available)}</td>
+                <td>${money(row.net)}</td>
+                <td>${money(row.taxBenefit)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function render() {
+      const profile = payload.profile;
+      const [quote25, quote65] = payload.quotes;
+      document.getElementById('quote-root').innerHTML = `
+        <header class="doc-header">
+          <div>
+            <div class="brand">Tech &amp; Sells</div>
+            <div class="subtitle">Simulador OptiMaxx Plus · PPR · Proyeccion preliminar</div>
+            <h1>Cotizacion preliminar de plan personal de retiro</h1>
+          </div>
+          <div>
+            <span class="badge">Art. 93 ref.</span>
+            <p class="subtitle" style="margin-top:8px;text-align:right">${formatDate(Math.floor(Date.now() / 1000))}</p>
+          </div>
+        </header>
+
+        <div class="grid-2">
+          <section class="panel">
+            <table>
+              <tbody>
+                <tr><th colspan="2">Datos generales</th></tr>
+                <tr><td>Nombre completo</td><td>${escHtml(profile.fullName)}</td></tr>
+                <tr><td>Edad actual</td><td>${profile.age} anos</td></tr>
+                <tr><td>Ingreso mensual ref.</td><td>${money(profile.income)}</td></tr>
+                <tr><td>% ISR cliente</td><td>${pct(profile.isrRate)}</td></tr>
+                <tr><td>Incremento con inflacion</td><td>${profile.inflationIncrease ? 'Si' : 'No'}</td></tr>
+                <tr><td>Moneda</td><td>Pesos (MX)</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="panel">
+            <table>
+              <tbody>
+                <tr><th colspan="2">Distribucion de fondos</th></tr>
+                <tr><td>Portafolio elegido</td><td>${escHtml(quote25.portfolio)}</td></tr>
+                <tr><td>Distribucion ref.</td><td>${escHtml(portfolioDistribution(quote25))}</td></tr>
+                <tr><td>Tasa anual proyectada</td><td>${pct(quote25.annualRate)}</td></tr>
+                <tr><td>NASDAQ / ACWI / BRIC</td><td>0% / 0% / 0%</td></tr>
+                <tr><td>Oro / Euros / Dolares</td><td>0% / 0% / 0%</td></tr>
+                <tr><td>Tipo de plan</td><td>PPR / Retiro</td></tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+
+        <h2>Resumen de resultados</h2>
+        <section class="quote-summary">
+          ${quoteBox(quote25)}
+          ${quoteBox(quote65)}
+        </section>
+
+        <div class="notice" style="margin-top:12px">
+          ${escHtml(pprDisclaimer())} El escenario hasta los 65 muestra un beneficio fiscal simplificado con base en el ISR capturado; debe validarse con asesor fiscal y condiciones reales de poliza.
+        </div>
+
+        ${annualTable(quote25)}
+        <div class="page-break"></div>
+        ${annualTable(quote65)}
+
+        <div class="footer">
+          <span>Tech &amp; Sells · Documento generado desde sandbox</span>
+          <span>Proyeccion para ${escHtml(profile.fullName)}</span>
+        </div>
+      `;
+    }
+
+    document.getElementById('print-btn').addEventListener('click', () => window.print());
+    document.getElementById('close-btn').addEventListener('click', () => window.close());
+
+    render();
+  </script>
+</body>
+</html>

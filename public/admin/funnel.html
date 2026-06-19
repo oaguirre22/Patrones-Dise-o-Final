@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Embudo - Tech &amp; Sells</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="sidebar" data-sidebar></aside>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div>
+          <p class="breadcrumb">Admin / Leads</p>
+          <h1 class="page-title">Embudo de leads</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" id="refresh-btn" type="button"></button>
+          <button class="btn btn-ghost" data-logout type="button"></button>
+        </div>
+      </header>
+
+      <main class="content stack">
+        <section class="leadgen-grid">
+          <form class="panel stack" id="leadgen-form">
+            <div class="panel-header">
+              <div>
+                <h2 class="section-title">Lead generation</h2>
+                <p class="section-subtitle">Define que tipo de prospecto queremos encontrar y de donde sacarlo</p>
+              </div>
+              <button class="btn btn-primary" id="save-leadgen-btn" type="submit"></button>
+            </div>
+            <div class="field-grid">
+              <label class="field">
+                Perfil objetivo
+                <select class="select" id="leadgen_target_profile">
+                  <option value="asalariado_ppr">Asalariado para PPR</option>
+                  <option value="ley73">Ley 73 / IMSS antes de 1997</option>
+                  <option value="alto_ingreso">Ingreso alto / patrimonial</option>
+                  <option value="joven_profesional">Joven profesional 25-35</option>
+                </select>
+              </label>
+              <label class="field">
+                Prioridad del algoritmo
+                <select class="select" id="leadgen_priority">
+                  <option value="calidad">Calidad del lead</option>
+                  <option value="volumen">Volumen</option>
+                  <option value="agenda">Probabilidad de agenda</option>
+                  <option value="ppr_fit">Fit para PPR</option>
+                </select>
+              </label>
+              <label class="field">
+                Ingreso minimo
+                <input class="input" id="leadgen_min_income" type="number" min="0" step="1000" value="12000">
+              </label>
+              <label class="field">
+                Edad ideal
+                <input class="input" id="leadgen_age_range" value="25-40">
+              </label>
+            </div>
+            <label class="field">
+              Keywords de busqueda
+              <textarea class="textarea" id="leadgen_keywords" rows="3">plan de retiro, PPR, ahorro para el retiro, IMSS Ley 73, asesor financiero, pension</textarea>
+            </label>
+            <div class="source-grid">
+              <div class="source-card">
+                <label><input type="checkbox" id="source_facebook" checked> Facebook / grupos</label>
+                <p>Interacciones organicas, formularios y comentarios de anuncios.</p>
+              </div>
+              <div class="source-card">
+                <label><input type="checkbox" id="source_linkedin" checked> LinkedIn</label>
+                <p>Profesionales asalariados, HR, finanzas y puestos con sueldo fijo.</p>
+              </div>
+              <div class="source-card">
+                <label><input type="checkbox" id="source_google" checked> Google local</label>
+                <p>Intencion por busqueda: PPR, retiro, pension, asesoria.</p>
+              </div>
+              <div class="source-card">
+                <label><input type="checkbox" id="source_instagram"> Instagram</label>
+                <p>Audiencias similares a anuncios y contenido de educacion financiera.</p>
+              </div>
+            </div>
+          </form>
+
+          <aside class="scrape-card">
+            <div>
+              <h2 class="section-title">Prospeccion asistida</h2>
+              <p class="section-subtitle">Demo de scraping/busqueda para generar posibles prospectos</p>
+            </div>
+            <button class="btn btn-primary" id="scrape-btn" type="button"></button>
+            <div class="scrape-status" id="scrape-status">
+              <span class="muted">Listo para generar una busqueda de prospectos.</span>
+            </div>
+            <div class="follow-up-list" id="prospect-list"></div>
+          </aside>
+        </section>
+
+        <section class="funnel-layout">
+          <div class="stack">
+            <section class="panel stack">
+              <div class="panel-header">
+                <div>
+                  <h2 class="section-title">Vista completa del flujo</h2>
+                  <p class="section-subtitle">Desde anuncio hasta asesor, usando conversaciones actuales como punto observable</p>
+                </div>
+              </div>
+              <div class="funnel-board" id="funnel-board"></div>
+            </section>
+
+            <section class="insight-grid">
+              <article class="insight-card blue">
+                <span class="insight-icon" id="lead-click-icon"></span>
+                <span class="insight-value" id="lead-clicks">0</span>
+                <h3>clics estimados</h3>
+                <p>Parte superior del embudo.</p>
+              </article>
+              <article class="insight-card amber">
+                <span class="insight-icon" id="lead-leak-icon"></span>
+                <span class="insight-value" id="lead-leak">0%</span>
+                <h3>fuga antes de WhatsApp</h3>
+                <p>Leads que llenan formulario pero no escriben.</p>
+              </article>
+              <article class="insight-card green">
+                <span class="insight-icon" id="lead-recovery-icon"></span>
+                <span class="insight-value" id="lead-recovery">0</span>
+                <h3>recuperables</h3>
+                <p>Oportunidad para mensaje automatico.</p>
+              </article>
+              <article class="insight-card pink">
+                <span class="insight-icon" id="lead-human-icon"></span>
+                <span class="insight-value" id="lead-human">0</span>
+                <h3>asesor</h3>
+                <p>Leads que ameritan seguimiento humano.</p>
+              </article>
+            </section>
+          </div>
+
+          <aside class="panel funnel-notes stack">
+            <div>
+              <h2 class="section-title">Que falta conectar</h2>
+              <p class="section-subtitle">Para que el embudo sea 100% real y no estimado</p>
+            </div>
+            <div class="follow-up-list">
+              <article class="rule-card">
+                <div class="rule-head">
+                  <h3 class="rule-title">Facebook Lead Center</h3>
+                  <span class="badge badge-warning">pendiente</span>
+                </div>
+                <p>Traer formularios completos para medir cuantos no llegan a WhatsApp.</p>
+              </article>
+              <article class="rule-card">
+                <div class="rule-head">
+                  <h3 class="rule-title">Go High Level</h3>
+                  <span class="badge badge-warning">pendiente</span>
+                </div>
+                <p>Conectar citas reales y saber si el asesor cerro o no cerro.</p>
+              </article>
+              <article class="rule-card">
+                <div class="rule-head">
+                  <h3 class="rule-title">Campanas</h3>
+                  <span class="badge badge-muted">roadmap</span>
+                </div>
+                <p>Separar organico, anuncios, WhatsApp directo y formularios.</p>
+              </article>
+            </div>
+          </aside>
+        </section>
+
+        <p id="error-msg" class="alert"></p>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import { escHtml, fetchJson, icon, leadIntelligence, mountAdminShell, setButtonBusy, showError, showToast } from './shared.js';
+
+    mountAdminShell('funnel');
+    document.getElementById('refresh-btn').innerHTML = `${icon('refreshCw')}<span>Actualizar</span>`;
+    document.getElementById('save-leadgen-btn').innerHTML = `${icon('check')}<span>Guardar criterios</span>`;
+    document.getElementById('scrape-btn').innerHTML = `${icon('search')}<span>Buscar prospectos</span>`;
+    document.getElementById('lead-click-icon').innerHTML = icon('zap');
+    document.getElementById('lead-leak-icon').innerHTML = icon('alertTriangle');
+    document.getElementById('lead-recovery-icon').innerHTML = icon('messageCircle');
+    document.getElementById('lead-human-icon').innerHTML = icon('users');
+
+    async function load() {
+      document.getElementById('error-msg').style.display = 'none';
+      try {
+        await loadLeadgenConfig();
+        const rows = await fetchJson('/api/admin/conversations?limit=50&offset=0');
+        if (!rows) return;
+        const enriched = await Promise.all(rows.slice(0, 20).map(async row => {
+          try {
+            const detail = await fetchJson(`/api/admin/conversations/${encodeURIComponent(row.id)}`);
+            return { ...row, intel: leadIntelligence(row, detail?.messages ?? []) };
+          } catch {
+            return { ...row, intel: leadIntelligence(row, []) };
+          }
+        }));
+        render(enriched.length ? enriched : rows.map(row => ({ ...row, intel: leadIntelligence(row, []) })));
+      } catch (err) {
+        showError('error-msg', err.message);
+      }
+    }
+
+    async function loadLeadgenConfig() {
+      const rows = await fetchJson('/api/admin/config');
+      if (!rows) return;
+      const map = new Map(rows.map(row => [row.key, row.value]));
+      ['leadgen_target_profile', 'leadgen_priority', 'leadgen_min_income', 'leadgen_age_range', 'leadgen_keywords'].forEach(key => {
+        const el = document.getElementById(key);
+        if (el && map.has(key)) el.value = map.get(key);
+      });
+    }
+
+    async function saveLeadgenConfig() {
+      const btn = document.getElementById('save-leadgen-btn');
+      setButtonBusy(btn, true, 'Guardando');
+      try {
+        for (const key of ['leadgen_target_profile', 'leadgen_priority', 'leadgen_min_income', 'leadgen_age_range', 'leadgen_keywords']) {
+          await fetchJson('/api/admin/config', {
+            method: 'POST',
+            body: JSON.stringify({ key, value: document.getElementById(key).value }),
+          });
+        }
+        showToast('Criterios de lead generation guardados');
+      } catch (err) {
+        showError('error-msg', err.message);
+      } finally {
+        setButtonBusy(btn, false);
+      }
+    }
+
+    function runProspecting() {
+      const btn = document.getElementById('scrape-btn');
+      setButtonBusy(btn, true, 'Buscando');
+      const profile = document.getElementById('leadgen_target_profile').selectedOptions[0].textContent;
+      const priority = document.getElementById('leadgen_priority').selectedOptions[0].textContent;
+      const keywords = document.getElementById('leadgen_keywords').value.split(',').map(item => item.trim()).filter(Boolean);
+      const sources = [
+        ['Facebook', document.getElementById('source_facebook').checked],
+        ['LinkedIn', document.getElementById('source_linkedin').checked],
+        ['Google local', document.getElementById('source_google').checked],
+        ['Instagram', document.getElementById('source_instagram').checked],
+      ].filter(([, enabled]) => enabled).map(([label]) => label);
+
+      window.setTimeout(() => {
+        const prospects = buildProspects(profile, priority, keywords, sources);
+        document.getElementById('scrape-status').innerHTML = `
+          <strong>${prospects.length} prospectos sugeridos</strong>
+          <span>Busqueda simulada con ${sources.join(', ') || 'sin fuentes'}.</span>
+          <span class="muted">Para scraping real se requiere backend/API por CORS y politicas de cada sitio.</span>
+        `;
+        document.getElementById('prospect-list').innerHTML = prospects.map((prospect, index) => `
+          <article class="prospect-card" style="animation-delay:${index * 24}ms">
+            <div class="follow-up-head">
+              <h3 class="follow-up-title">${escHtml(prospect.title)}</h3>
+              <span class="badge ${prospect.score >= 80 ? 'badge-success' : 'badge-warning'}">${prospect.score} fit</span>
+            </div>
+            <p>${escHtml(prospect.reason)}</p>
+            <div class="target-list">
+              ${prospect.tags.map(tag => `<span class="pill badge-muted">${escHtml(tag)}</span>`).join('')}
+            </div>
+          </article>
+        `).join('');
+        setButtonBusy(btn, false);
+      }, 900);
+    }
+
+    function buildProspects(profile, priority, keywords, sources) {
+      const source = sources[0] || 'LinkedIn';
+      const keyword = keywords[0] || 'PPR';
+      return [
+        {
+          title: `${source}: profesionales 28-38 interesados en ${keyword}`,
+          score: priority.includes('Calidad') ? 91 : 78,
+          reason: `Coinciden con ${profile}, sueldo fijo probable y etapa ideal para PPR.`,
+          tags: ['25-40', 'sueldo fijo', '$12k+', 'PPR'],
+        },
+        {
+          title: `Comentarios con intencion: "quiero ahorrar para mi retiro"`,
+          score: 86,
+          reason: 'Alta senal de necesidad; el bot puede abrir con diagnostico ligero y no con venta directa.',
+          tags: ['intencion', 'organico', 'nutricion'],
+        },
+        {
+          title: 'Audiencia lookalike de leads que si agendaron',
+          score: 82,
+          reason: 'Usa mensajes contestados y señales de agenda para encontrar perfiles similares.',
+          tags: ['ML', 'lookalike', 'agenda'],
+        },
+      ];
+    }
+
+    function render(rows) {
+      const whatsapp = rows.filter(row => row.channel === 'whatsapp').length || rows.length;
+      const formLeads = whatsapp ? Math.round(whatsapp / 0.2) : 0;
+      const clicks = formLeads ? Math.round(formLeads / 0.38) : 0;
+      const qualified = rows.filter(row => row.intel.score >= 45 || row.status === 'handover').length;
+      const human = rows.filter(row => row.intel.score >= 72 || row.status === 'handover' || Number(row.bot_enabled) !== 1).length;
+      const leak = formLeads ? Math.round(((formLeads - whatsapp) / formLeads) * 100) : 0;
+      const recoverable = Math.max(0, formLeads - whatsapp);
+
+      document.getElementById('lead-clicks').textContent = clicks;
+      document.getElementById('lead-leak').textContent = `${leak}%`;
+      document.getElementById('lead-recovery').textContent = recoverable;
+      document.getElementById('lead-human').textContent = human;
+
+      const stages = [
+        { label: 'Clic en anuncio', value: clicks, note: 'Interes inicial generado por contenido o pauta', color: '#38bdf8', pct: 100 },
+        { label: 'Formulario Meta', value: formLeads, note: 'Datos capturados antes de WhatsApp', color: '#6366f1', pct: clicks ? (formLeads / clicks) * 100 : 0 },
+        { label: 'WhatsApp', value: whatsapp, note: 'Conversaciones que si llegaron al bot', color: '#22c55e', pct: formLeads ? (whatsapp / formLeads) * 100 : 0 },
+        { label: 'Calificado por IA', value: qualified, note: 'Con senales de producto, ingreso, edad o agenda', color: '#f59e0b', pct: whatsapp ? (qualified / whatsapp) * 100 : 0 },
+        { label: 'Asesor', value: human, note: 'Requiere seguimiento humano o handoff', color: '#ec4899', pct: qualified ? (human / qualified) * 100 : 0 },
+      ];
+
+      document.getElementById('funnel-board').innerHTML = stages.map(stage => `
+        <article class="funnel-stage" style="--stage-color:${stage.color}">
+          <h3>${escHtml(stage.label)}</h3>
+          <span class="funnel-value">${stage.value}</span>
+          <div class="progress-bar"><span class="progress-fill" style="--value:${Math.max(4, Math.min(100, stage.pct))}%"></span></div>
+          <p>${escHtml(stage.note)}</p>
+        </article>
+      `).join('');
+    }
+
+    document.getElementById('refresh-btn').addEventListener('click', load);
+    document.getElementById('leadgen-form').addEventListener('submit', event => {
+      event.preventDefault();
+      saveLeadgenConfig();
+    });
+    document.getElementById('scrape-btn').addEventListener('click', runProspecting);
+    load();
+  </script>
+</body>
+</html>

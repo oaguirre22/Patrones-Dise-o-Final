@@ -1,0 +1,25 @@
+{
+  "name": "tech-and-sells",
+  "version": "1.0.0",
+  "description": "Chatbot omnicanal WhatsApp+Instagram para empresa de planes de retiro",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node src/server.js",
+    "migrate": "node db/migrate.js",
+    "seed": "node db/seed.js"
+  },
+  "dependencies": {
+    "@google/generative-ai": "^0.24.0",
+    "@libsql/client": "^0.14.0",
+    "@vercel/functions": "^3.6.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.4.2",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "groq-sdk": "^0.13.0",
+    "helmet": "^8.0.0"
+  }
+}

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tech &amp; Sells - Acceso</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236366f1'/%3E%3Cpath d='M18 28h28v18H18zM26 18h12v10H26z' fill='none' stroke='white' stroke-width='5' stroke-linejoin='round'/%3E%3Ccircle cx='27' cy='37' r='2.5' fill='white'/%3E%3Ccircle cx='37' cy='37' r='2.5' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="login-page">
+  <main class="login-card" id="login-card">
+    <div class="login-header">
+      <h1 class="login-logo">Tech &amp; Sells</h1>
+      <p class="login-subtitle">Panel de administracion</p>
+    </div>
+
+    <p id="error-msg" class="login-error"></p>
+
+    <form id="login-form" class="stack">
+      <label class="field">
+        Contrase&ntilde;a
+        <span class="input-wrap">
+          <span id="password-icon"></span>
+          <input class="input" type="password" id="password" placeholder="••••••••" required autofocus>
+        </span>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit" id="btn"></button>
+    </form>
+  </main>
+
+  <script type="module">
+    import { icon, setButtonBusy } from '/admin/shared.js';
+
+    const form = document.getElementById('login-form');
+    const card = document.getElementById('login-card');
+    const btn = document.getElementById('btn');
+    const errEl = document.getElementById('error-msg');
+
+    document.getElementById('password-icon').innerHTML = icon('lock');
+    btn.innerHTML = `${icon('keyRound')}<span>Entrar</span>`;
+
+    function showLoginError(message) {
+      errEl.textContent = message;
+      errEl.style.display = 'block';
+      card.classList.remove('shake');
+      void card.offsetWidth;
+      card.classList.add('shake');
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      errEl.style.display = 'none';
+      setButtonBusy(btn, true, 'Entrando');
+
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: document.getElementById('password').value }),
+          credentials: 'include',
+        });
+        if (res.ok) {
+          window.location.href = '/admin/dashboard.html';
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        showLoginError(data.error ?? 'Error al iniciar sesion');
+      } catch {
+        showLoginError('Error de red. Intenta de nuevo.');
+      } finally {
+        setButtonBusy(btn, false);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plantillas - Tech &amp; Sells</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="sidebar" data-sidebar></aside>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div>
+          <p class="breadcrumb">Admin / Mensajeria</p>
+          <h1 class="page-title">Plantillas</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" data-logout type="button"></button>
+        </div>
+      </header>
+
+      <main class="content stack">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Templates de WhatsApp</h2>
+              <p class="section-subtitle">Catalogo sincronizado desde Meta</p>
+            </div>
+            <div class="button-row">
+              <button class="btn btn-outline" id="new-template-btn" type="button" disabled></button>
+              <button class="btn btn-primary" id="sync-btn" type="button"></button>
+            </div>
+          </div>
+          <p id="error-msg" class="alert"></p>
+        </section>
+
+        <section class="panel template-journey">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Journey de mensajes que vende</h2>
+              <p class="section-subtitle">Secuencia sugerida para que el bot nutra sin sentirse robot</p>
+            </div>
+          </div>
+          <div class="journey-grid">
+            <article class="journey-template">
+              <span class="insight-icon" id="journey-intro-icon"></span>
+              <h3>Primer contacto</h3>
+              <p>Saludo contextual desde Facebook/WhatsApp y una pregunta simple de diagnostico.</p>
+              <span class="pill badge-success">0-5 min</span>
+            </article>
+            <article class="journey-template">
+              <span class="insight-icon" id="journey-nurture-icon"></span>
+              <h3>Nutricion</h3>
+              <p>Explica retiro patrimonial, edad ideal, aportacion y valor de empezar temprano.</p>
+              <span class="pill badge-accent">siempre pregunta</span>
+            </article>
+            <article class="journey-template">
+              <span class="insight-icon" id="journey-video-icon"></span>
+              <h3>Pre-asesoria</h3>
+              <p>Cuando agenda, envia confirmacion y video corto antes de hablar con asesor.</p>
+              <span class="pill badge-info">handoff</span>
+            </article>
+            <article class="journey-template">
+              <span class="insight-icon" id="journey-reactivate-icon"></span>
+              <h3>Reactivacion</h3>
+              <p>Fuera de 24h, usa plantilla aprobada para recuperar leads que no contestaron.</p>
+              <span class="pill badge-warning">+24h</span>
+            </article>
+          </div>
+        </section>
+
+        <section class="template-grid" id="template-grid">
+          <div class="template-card">
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+          </div>
+          <div class="template-card">
+            <div class="skeleton skeleton-row"></div>
+            <div class="skeleton skeleton-row"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      escHtml,
+      fetchJson,
+      formatDate,
+      highlightVariables,
+      icon,
+      mountAdminShell,
+      setButtonBusy,
+      showError,
+      showToast,
+      templateStatusBadge,
+    } from './shared.js';
+
+    mountAdminShell('templates');
+    document.getElementById('sync-btn').innerHTML = `${icon('refreshCw')}<span>Sincronizar con Meta</span>`;
+    document.getElementById('new-template-btn').innerHTML = `${icon('plus')}<span>Nueva plantilla</span>`;
+    document.getElementById('journey-intro-icon').innerHTML = icon('messageCircle');
+    document.getElementById('journey-nurture-icon').innerHTML = icon('sparkles');
+    document.getElementById('journey-video-icon').innerHTML = icon('play');
+    document.getElementById('journey-reactivate-icon').innerHTML = icon('refreshCw');
+
+    async function load() {
+      const errEl = document.getElementById('error-msg');
+      errEl.style.display = 'none';
+      try {
+        const rows = await fetchJson('/api/admin/templates');
+        if (!rows) return;
+        renderTemplates(rows);
+      } catch (err) {
+        showError('error-msg', err.message);
+      }
+    }
+
+    function renderTemplates(rows) {
+      const grid = document.getElementById('template-grid');
+      if (!rows.length) {
+        grid.innerHTML = '<div class="empty-state">Sin plantillas sincronizadas</div>';
+        return;
+      }
+
+      grid.innerHTML = rows.map((row, index) => `
+        <article class="template-card" style="animation-delay:${index * 24}ms">
+          <div class="template-title">
+            <h3>${escHtml(row.name)}</h3>
+            ${templateStatusBadge(row.status)}
+          </div>
+          <div class="template-preview">${highlightVariables(row.body)}</div>
+          <div class="pill-row">
+            <span class="pill badge-muted">${escHtml(row.language || 'es_MX')}</span>
+            <span class="pill badge-muted">${escHtml(row.category || 'Sin categoria')}</span>
+            <span class="pill badge-accent">${Number(row.variables_count || 0)} variables</span>
+          </div>
+          <span class="muted mono">Actualizada: ${formatDate(row.updated_at)}</span>
+        </article>
+      `).join('');
+    }
+
+    document.getElementById('sync-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('sync-btn');
+      const errEl = document.getElementById('error-msg');
+      errEl.style.display = 'none';
+      setButtonBusy(btn, true, 'Sincronizando');
+      try {
+        const res = await fetchJson('/api/admin/templates/sync', { method: 'POST' });
+        showToast(`Sincronizados: ${res.synced} templates`);
+        await load();
+      } catch (err) {
+        showError('error-msg', err.message);
+        showToast(err.message, 'error');
+      } finally {
+        setButtonBusy(btn, false);
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

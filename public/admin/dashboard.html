@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard - Tech &amp; Sells</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.classless.min.css">
+  <link rel="stylesheet" href="/css/custom.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="sidebar" data-sidebar></aside>
+
+    <div class="main-panel">
+      <header class="topbar">
+        <div>
+          <p class="breadcrumb">Admin / Seguimiento</p>
+          <h1 class="page-title">Dashboard del vendedor</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-ghost" id="refresh-btn" type="button"></button>
+          <button class="btn btn-ghost" data-logout type="button"></button>
+        </div>
+      </header>
+
+      <main class="content stack">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="section-title">Que necesita seguimiento ahora</h2>
+              <p class="section-subtitle">Prioriza conversaciones por intencion, senales faltantes y estado del bot</p>
+            </div>
+          </div>
+          <div class="metric-grid">
+            <article class="metric-card accent">
+              <span class="metric-icon" id="metric-priority-icon"></span>
+              <div class="metric-value" id="metric-priority">0</div>
+              <p class="metric-label">Prioridad alta</p>
+              <span class="metric-hint">listos para asesor o cotizacion</span>
+            </article>
+            <article class="metric-card">
+              <span class="metric-icon" id="metric-follow-icon"></span>
+              <div class="metric-value" id="metric-follow">0</div>
+              <p class="metric-label">Requieren pregunta</p>
+              <span class="metric-hint">faltan edad, ingreso o objetivo</span>
+            </article>
+            <article class="metric-card">
+              <span class="metric-icon" id="metric-paused-icon"></span>
+              <div class="metric-value" id="metric-paused">0</div>
+              <p class="metric-label">Bot pausado</p>
+              <span class="metric-hint">necesitan atencion manual</span>
+            </article>
+            <article class="metric-card error">
+              <span class="metric-icon" id="metric-risk-icon"></span>
+              <div class="metric-value" id="metric-risk">0</div>
+              <p class="metric-label">Riesgo de abandono</p>
+              <span class="metric-hint">pocos mensajes o sin avance</span>
+            </article>
+          </div>
+        </section>
+
+        <section class="ops-grid">
+          <article class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="section-title">Cola recomendada</h2>
+                <p class="section-subtitle">Abrir primero estas conversaciones</p>
+              </div>
+            </div>
+            <div id="seller-queue" class="follow-up-list">
+              <div class="skeleton skeleton-row"></div>
+              <div class="skeleton skeleton-row"></div>
+              <div class="skeleton skeleton-row"></div>
+            </div>
+          </article>
+
+          <aside class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="section-title">Insights de mensajes</h2>
+                <p class="section-subtitle">Temas detectados en conversaciones recientes</p>
+              </div>
+            </div>
+            <div id="intent-list" class="insight-list"></div>
+          </aside>
+        </section>
+
+        <section class="conversation-focus-grid">
+          <article class="intent-card">
+            <div class="intent-head">
+              <div>
+                <h3 class="intent-title">Siguiente mejor pregunta</h3>
+                <p class="section-subtitle">Para elevar calidad de lead</p>
+              </div>
+              <span class="badge badge-accent" id="next-question-icon"></span>
+            </div>
+            <p id="next-question" class="action-note">Cargando...</p>
+          </article>
+          <article class="intent-card">
+            <div class="intent-head">
+              <div>
+                <h3 class="intent-title">Senal que mas falta</h3>
+                <p class="section-subtitle">Dato a pedir antes de pasar a asesor</p>
+              </div>
+              <span class="badge badge-warning" id="missing-signal">-</span>
+            </div>
+            <p class="muted">El dashboard usa los mensajes ya guardados para detectar edad, ingreso, producto, presupuesto y agenda.</p>
+          </article>
+          <article class="intent-card">
+            <div class="intent-head">
+              <div>
+                <h3 class="intent-title">Calidad promedio</h3>
+                <p class="section-subtitle">Score heuristico del lead</p>
+              </div>
+              <span class="badge badge-success" id="avg-score">0</span>
+            </div>
+            <div class="intent-bar"><span class="intent-fill" id="avg-score-bar" style="--value:0%"></span></div>
+            <p class="muted">Es una aproximacion visual para demo; el modelo ML real viviria en la pestana Inteligencia.</p>
+          </article>
+        </section>
+
+        <p id="error-msg" class="alert"></p>
+      </main>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      avatarHtml,
+      channelPill,
+      conversationName,
+      escHtml,
+      fetchJson,
+      icon,
+      leadIntelligence,
+      mountAdminShell,
+      relativeTime,
+      showError,
+      statusBadge,
+    } from './shared.js';
+
+    mountAdminShell('dashboard');
+    document.getElementById('refresh-btn').innerHTML = `${icon('refreshCw')}<span>Actualizar</span>`;
+    document.getElementById('metric-priority-icon').innerHTML = icon('zap');
+    document.getElementById('metric-follow-icon').innerHTML = icon('messageCircle');
+    document.getElementById('metric-paused-icon').innerHTML = icon('pause');
+    document.getElementById('metric-risk-icon').innerHTML = icon('alertTriangle');
+    document.getElementById('next-question-icon').innerHTML = icon('brain');
+
+    async function load() {
+      document.getElementById('error-msg').style.display = 'none';
+      try {
+        const rows = await fetchJson('/api/admin/conversations?limit=50&offset=0');
+        if (!rows) return;
+        const enriched = await enrichRows(rows);
+        renderMetrics(enriched);
+        renderQueue(enriched);
+        renderIntents(enriched);
+        renderFocus(enriched);
+      } catch (err) {
+        showError('error-msg', err.message);
+      }
+    }
+
+    async function enrichRows(rows) {
+      const detailRows = await Promise.all(rows.slice(0, 16).map(async row => {
+        try {
+          const detail = await fetchJson(`/api/admin/conversations/${encodeURIComponent(row.id)}`);
+          return { ...row, messages: detail?.messages ?? [] };
+        } catch {
+          return { ...row, messages: [] };
+        }
+      }));
+      const detailsById = new Map(detailRows.map(row => [row.id, row]));
+      return rows.map(row => {
+        const full = detailsById.get(row.id) ?? { ...row, messages: [] };
+        const intel = leadIntelligence(full, full.messages);
+        return { ...full, intel };
+      });
+    }
+
+    function renderMetrics(rows) {
+      const priority = rows.filter(row => row.intel.score >= 72 || row.status === 'handover').length;
+      const follow = rows.filter(row => row.intel.score < 72 && row.status === 'open').length;
+      const paused = rows.filter(row => Number(row.bot_enabled) !== 1).length;
+      const risk = rows.filter(row => Number(row.msg_count || 0) <= 1 && row.status === 'open').length;
+
+      document.getElementById('metric-priority').textContent = priority;
+      document.getElementById('metric-follow').textContent = follow;
+      document.getElementById('metric-paused').textContent = paused;
+      document.getElementById('metric-risk').textContent = risk;
+    }
+
+    function renderQueue(rows) {
+      const queue = [...rows]
+        .filter(row => row.status !== 'closed')
+        .sort((a, b) => (b.intel.score + (b.status === 'handover' ? 20 : 0)) - (a.intel.score + (a.status === 'handover' ? 20 : 0)))
+        .slice(0, 6);
+
+      const target = document.getElementById('seller-queue');
+      if (!queue.length) {
+        target.innerHTML = '<div class="empty-state">No hay conversaciones abiertas para seguimiento</div>';
+        return;
+      }
+
+      target.innerHTML = queue.map((row, index) => {
+        const name = conversationName(row);
+        const href = `/admin/conversation.html?id=${encodeURIComponent(row.id)}`;
+        return `
+          <article class="follow-up-card" style="animation-delay:${index * 24}ms">
+            <div class="follow-up-head">
+              <div class="contact-cell">
+                ${avatarHtml(name)}
+                <div>
+                  <h3 class="follow-up-title">${escHtml(name)}</h3>
+                  <span class="contact-meta">${relativeTime(row.opened_at)} · ${Number(row.msg_count || 0)} mensajes</span>
+                </div>
+              </div>
+              <span class="badge ${row.intel.score >= 72 ? 'badge-success' : row.intel.score >= 45 ? 'badge-warning' : 'badge-accent'}">${row.intel.score} pts</span>
+            </div>
+            <div class="action-strip">
+              ${channelPill(row.channel)}
+              ${statusBadge(row.status)}
+              <span class="pill badge-muted">${escHtml(row.intel.segment)}</span>
+            </div>
+            <p class="action-note">${escHtml(row.intel.nextAction)}</p>
+            <a class="btn btn-primary" href="${href}">${icon('arrowRight')}<span>Abrir conversacion</span></a>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderIntents(rows) {
+      const counts = countSignals(rows);
+      const max = Math.max(1, ...counts.map(item => item.count));
+      document.getElementById('intent-list').innerHTML = counts.map(item => `
+        <article class="intent-card">
+          <div class="intent-head">
+            <h3 class="intent-title">${escHtml(item.label)}</h3>
+            <span class="badge badge-muted">${item.count}</span>
+          </div>
+          <div class="intent-bar"><span class="intent-fill" style="--value:${Math.round((item.count / max) * 100)}%"></span></div>
+          <p>${escHtml(item.help)}</p>
+        </article>
+      `).join('');
+    }
+
+    function countSignals(rows) {
+      const base = [
+        { id: 'product', label: 'Interes en retiro/Ley 73', help: 'Buen punto para nutrir con informacion concreta.', count: 0 },
+        { id: 'income', label: 'Menciona ingreso', help: 'Permite filtrar el minimo de $12,000 mensuales.', count: 0 },
+        { id: 'age', label: 'Menciona edad', help: 'Clave para validar 25-40 ideal o maximo 55.', count: 0 },
+        { id: 'budget', label: 'Menciona aportacion', help: 'Acerca la conversacion a cotizacion preliminar.', count: 0 },
+        { id: 'schedule', label: 'Quiere agendar', help: 'Debe pasar a asesor con contexto.', count: 0 },
+      ];
+      rows.forEach(row => {
+        row.intel.signals.forEach(signal => {
+          const target = base.find(item => item.id === signal.id);
+          if (target && signal.active) target.count += 1;
+        });
+      });
+      return base.sort((a, b) => b.count - a.count);
+    }
+
+    function renderFocus(rows) {
+      const allSignals = rows.flatMap(row => row.intel.signals);
+      const missing = allSignals
+        .filter(signal => !signal.active)
+        .reduce((map, signal) => map.set(signal.label, (map.get(signal.label) || 0) + 1), new Map());
+      const [label = 'Ingreso o sueldo'] = [...missing.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
+      const avg = rows.length ? Math.round(rows.reduce((sum, row) => sum + row.intel.score, 0) / rows.length) : 0;
+
+      document.getElementById('missing-signal').textContent = label;
+      document.getElementById('avg-score').textContent = `${avg}/100`;
+      document.getElementById('avg-score-bar').style.setProperty('--value', `${avg}%`);
+      document.getElementById('next-question').textContent = label.includes('Ingreso')
+        ? 'Para hacerte una recomendacion realista, ¿tu ingreso mensual esta arriba de $12,000?'
+        : label.includes('Edad')
+          ? '¿Que edad tienes actualmente? Esto nos ayuda a estimar cuanto tiempo tienes para construir patrimonio.'
+          : '¿Te gustaria que te demos una cotizacion preliminar o prefieres agendar directo con un asesor?';
+    }
+
+    document.getElementById('refresh-btn').addEventListener('click', load);
+    load();
+  </script>
+</body>
+</html>
